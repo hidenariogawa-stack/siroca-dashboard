@@ -64,37 +64,37 @@
   .kt-wrap { margin: 0 28px 24px; background:#161b27; border:1px solid #1e2130; border-radius:12px; padding:16px 18px; }
   .kt-head { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
   .kt-title { font-size:14px; font-weight:700; color:#fff; }
-  .kt-note { font-size:11px; color:#666; }
+  .kt-note { font-size:12px; color:#fff; }
   .kt-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
   .kt-card { border-radius:10px; padding:12px 14px; border:1px solid #2a2f40; background:#11151f; }
   .kt-card.ok { border-color:#1f6b36; background:#0f1d15; }
   .kt-card.mid { border-color:#7a5a12; background:#1e1809; }
   .kt-card.ng { border-color:#7f2a2a; background:#201010; }
-  .kt-name { font-size:11px; color:#888; display:flex; justify-content:space-between; align-items:center; }
+  .kt-name { font-size:12px; color:#fff; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
   .kt-badge { font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; }
   .ok .kt-badge { background:#1f6b36; color:#d7ffe3; } .mid .kt-badge { background:#7a5a12; color:#ffe9b0; } .ng .kt-badge { background:#7f2a2a; color:#ffd6d6; }
   .kt-val { font-size:24px; font-weight:700; color:#fff; margin:6px 0 2px; }
   .kt-diff { font-size:12px; font-weight:600; }
   .ok .kt-diff { color:#34d058; } .mid .kt-diff { color:#f59e0b; } .ng .kt-diff { color:#f87171; }
-  .kt-line { font-size:11px; color:#777; margin-top:6px; }
+  .kt-line { font-size:12px; color:#fff; margin-top:6px; }
   .kc-chip { display:inline-flex; align-items:center; gap:6px; background:#0d1e3a; border:1px solid #0082fb; color:#9cc9ff; border-radius:16px; padding:4px 10px; font-size:11px; }
   .kc-chip b { cursor:pointer; color:#fff; }
   .kc-table { width:100%; border-collapse:collapse; font-size:13px; }
-  .kc-table th { background:#0f1117; padding:10px 12px; text-align:right; font-size:11px; color:#888; font-weight:600; border-bottom:1px solid #1e2130; }
+  .kc-table th { background:#0f1117; padding:10px 12px; text-align:right; font-size:11px; color:#fff; font-weight:600; border-bottom:1px solid #1e2130; }
   .kc-table th:first-child { text-align:left; }
   .kc-table td { padding:10px 12px; text-align:right; border-bottom:1px solid #1a1f2e; color:#ddd; white-space:nowrap; }
-  .kc-table td:first-child { text-align:left; color:#aaa; font-weight:500; }
-  .kc-table td.kc-tgt { color:#777; font-size:11px; }
+  .kc-table td:first-child { text-align:left; color:#fff; font-weight:500; }
+  .kc-table td.kc-tgt { color:#fff; font-size:12px; }
   .kc-ok { background:#0f1d15; color:#34d058 !important; font-weight:700; }
   .kc-mid { background:#1e1809; color:#f59e0b !important; font-weight:700; }
   .kc-ng { background:#201010; color:#f87171 !important; font-weight:700; }
   .kf-title { font-size:12px; font-weight:700; color:#fff; margin-bottom:6px; }
   .kf-row { display:flex; gap:10px; align-items:center; font-size:12px; padding:6px 10px; border-radius:8px; margin-bottom:4px; background:#11151f; border:1px solid #2a2f40; }
   .kf-row.hot { border-color:#7f2a2a; background:#201010; } .kf-row.warm { border-color:#7a5a12; background:#1e1809; }
-  .kf-name { flex:1; color:#ccc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .kf-f { font-weight:700; color:#fff; width:84px; } .kf-c { color:#888; width:110px; } .kf-tag { font-weight:700; width:96px; text-align:right; }
+  .kf-name { flex:1; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .kf-f { font-weight:700; color:#fff; width:84px; } .kf-c { color:#fff; width:110px; } .kf-tag { font-weight:700; width:96px; text-align:right; }
   .kf-row.hot .kf-tag { color:#f87171; } .kf-row.warm .kf-tag { color:#f59e0b; }
-  .kt-more { display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:11px; color:#777; }
-  .kt-more span b { color:#ccc; }
+  .kt-more { display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:12px; color:#fff; }
+  .kt-more span b { color:#fff; }
   .kpi-bad { color: #f87171; }
   .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 28px 24px; }
   .chart-card { background: #161b27; border: 1px solid #1e2130; border-radius: 12px; padding: 18px; }
@@ -883,7 +883,7 @@ function monthKpiCard() {
   const st = kpiStatus(k, proj), label = { ok: '目標達成見込', mid: '目標未達見込', ng: '警戒' };
   const man = x => Math.round(x / 10000).toLocaleString() + '万';
   const d = proj - target;
-  return `<div class="kt-card ${st}" style="grid-column: span 2"><div class="kt-name"><span>広告経由売上（${mk.mo + 1}月全体）</span><span class="kt-badge">${label[st]}</span></div><div class="kt-val">¥${Math.round(mk.mtd).toLocaleString()} <span style="font-size:12px;color:#888;font-weight:400">月累計（${mk.mo + 1}/1〜${mk.mo + 1}/${mk.elapsed}）</span></div><div class="kt-diff">着地見込 ${man(proj)}（目標比 ${d >= 0 ? '+' : '-'}${man(Math.abs(d))}）／ 月目標達成率 ${(mk.mtd / target * 100).toFixed(0)}%</div><div class="kt-line">月目標 予算${man(budget)}×${Math.round(AD_SHARE.target * 100)}〜${Math.round(AD_SHARE.stretch * 100)}% = ${man(target)}〜${man(stretch)} ／ 警戒 ${man(warn)}未満</div><div class="kt-line">着地見込＝月累計÷経過${mk.elapsed}日×${mk.daysInMonth}日。実消化ペース換算（月累計消化¥${man(mk.spend)}）</div></div>`;
+  return `<div class="kt-card ${st}" style="grid-column: span 2"><div class="kt-name"><span>広告経由売上（${mk.mo + 1}月全体）</span><span class="kt-badge">${label[st]}</span></div><div class="kt-val">¥${Math.round(mk.mtd).toLocaleString()} <span style="font-size:12px;color:#fff;font-weight:400">月累計（${mk.mo + 1}/1〜${mk.mo + 1}/${mk.elapsed}）</span></div><div class="kt-diff">着地見込 ${man(proj)}（目標比 ${d >= 0 ? '+' : '-'}${man(Math.abs(d))}）／ 月目標達成率 ${(mk.mtd / target * 100).toFixed(0)}%</div><div class="kt-line">月目標 予算${man(budget)}×${Math.round(AD_SHARE.target * 100)}〜${Math.round(AD_SHARE.stretch * 100)}% = ${man(target)}〜${man(stretch)} ／ 警戒 ${man(warn)}未満</div><div class="kt-line">着地見込＝月累計÷経過${mk.elapsed}日×${mk.daysInMonth}日。実消化ペース換算（月累計消化¥${man(mk.spend)}）</div></div>`;
 }
 async function loadFrequencyKpi() {
   try {
@@ -1069,6 +1069,7 @@ function renderTable(data) {
   let html = '<table><thead><tr><th style="width:52px">広告</th>';
   headers.forEach(([key,label])=>{ const arrow=sortCol===key?(sortDir===-1?'▼':'▲'):'⇅'; html+=`<th onclick="sortBy('${key}')">${label}<span class="${sortCol===key?' sort-arrow active':' sort-arrow'}">${arrow}</span></th>`; });
   html += '</tr></thead><tbody>';
+  html += kpiTargetRowHtml(headers);
   for (const c of sorted) {
     const spend=parseFloat(c.spend||0),clicks=parseInt(c.clicks||0),impressions=parseInt(c.impressions||0),ctr=parseFloat(c.ctr||0),cpc=parseFloat(c.cpc||0);
     const purchases=(c.actions||[]).find(a=>a.action_type==='purchase'),purchaseValue=(c.action_values||[]).find(a=>a.action_type==='purchase');
@@ -1080,6 +1081,18 @@ function renderTable(data) {
   }
   html += '</tbody></table>';
   document.getElementById('tableContent').innerHTML = html;
+}
+
+function kpiTargetRowHtml(headers) {
+  const t = {
+    roas: '5.5〜6.0', ctr: '2.2%', cpc: '¥30以下', cvr: '2.0%', aov: '約¥9,000'
+  };
+  const w = { roas: '4.5未満', ctr: '1.8%未満', cpc: '¥40超', cvr: '1.6%未満', aov: '—' };
+  let row = '<tr style="background:#0d1e3a;border-bottom:2px solid #0082fb"><td></td><td style="color:#fff;font-weight:700;white-space:nowrap">🎯 KPI（12月目標）<div style="font-size:11px;font-weight:400">下段は警戒ライン</div></td><td></td>';
+  for (const [key] of headers.slice(2)) {
+    row += t[key] ? `<td style="color:#fff;font-weight:700;white-space:nowrap">${t[key]}<div style="font-size:11px;font-weight:400;color:#f59e0b">${w[key]}</div></td>` : '<td></td>';
+  }
+  return row + '</tr>';
 }
 
 function kpiCellsForRow(c) {
