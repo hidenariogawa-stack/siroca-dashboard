@@ -75,6 +75,11 @@
   .kt-diff { font-size:12px; font-weight:600; }
   .ok .kt-diff { color:#34d058; } .mid .kt-diff { color:#f59e0b; } .ng .kt-diff { color:#f87171; }
   .kt-line { font-size:11px; color:#777; margin-top:6px; }
+  .kf-title { font-size:12px; font-weight:700; color:#fff; margin-bottom:6px; }
+  .kf-row { display:flex; gap:10px; align-items:center; font-size:12px; padding:6px 10px; border-radius:8px; margin-bottom:4px; background:#11151f; border:1px solid #2a2f40; }
+  .kf-row.hot { border-color:#7f2a2a; background:#201010; } .kf-row.warm { border-color:#7a5a12; background:#1e1809; }
+  .kf-name { flex:1; color:#ccc; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .kf-f { font-weight:700; color:#fff; width:84px; } .kf-c { color:#888; width:110px; } .kf-tag { font-weight:700; width:96px; text-align:right; }
+  .kf-row.hot .kf-tag { color:#f87171; } .kf-row.warm .kf-tag { color:#f59e0b; }
   .kt-more { display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:11px; color:#777; }
   .kt-more span b { color:#ccc; }
   .kpi-bad { color: #f87171; }
@@ -264,6 +269,12 @@
   <button class="btn btn-secondary" onclick="exportCSV()">📥 CSV</button>
 </div>
 
+<div class="kt-wrap" id="ktWrap" style="display:none">
+  <div class="kt-head"><div class="kt-title">🎯 12月KPI 目標 vs 実績</div><div class="kt-note">売上目標はSalesforceの月別売上予算（シロカオンラインストア）×14%、期間内は日割り ／ クリックはリンククリック基準 ／ 🟢目標達成 🟡目標未達（警戒手前） 🔴警戒ライン</div></div>
+  <div class="kt-grid" id="ktGrid"></div>
+  <div class="kt-more" id="ktMore"></div>
+  <div id="ktFatigue" style="margin-top:12px"></div>
+</div>
 <div class="kpi-grid" id="kpiGrid" style="display:none">
   <div class="kpi-card"><div class="kpi-label">総消化金額</div><div class="kpi-value" id="kpiSpend">—</div><div class="kpi-sub" id="kpiSpendSub"></div></div>
   <div class="kpi-card"><div class="kpi-label">総購入件数</div><div class="kpi-value" id="kpiPurchases">—</div><div class="kpi-sub" id="kpiPurchasesSub"></div></div>
@@ -272,11 +283,6 @@
   <div class="kpi-card"><div class="kpi-label">総クリック数</div><div class="kpi-value" id="kpiClicks">—</div><div class="kpi-sub" id="kpiClicksSub"></div></div>
   <div class="kpi-card"><div class="kpi-label">平均CTR</div><div class="kpi-value" id="kpiCtr">—</div><div class="kpi-sub" id="kpiCtrSub"></div></div>
   <div class="kpi-card"><div class="kpi-label">平均CPC</div><div class="kpi-value" id="kpiCpc">—</div><div class="kpi-sub" id="kpiCpcSub"></div></div>
-</div>
-<div class="kt-wrap" id="ktWrap" style="display:none">
-  <div class="kt-head"><div class="kt-title">🎯 12月KPI 目標 vs 実績</div><div class="kt-note">売上目標は月間（予算80万円・仮）を選択期間の日数で按分 ／ クリックはリンククリック基準 ／ 🟢目標達成 🟡目標未達（警戒手前） 🔴警戒ライン</div></div>
-  <div class="kt-grid" id="ktGrid"></div>
-  <div class="kt-more" id="ktMore"></div>
 </div>
 
 <div class="chart-grid" id="chartGrid" style="display:none">
@@ -705,6 +711,7 @@ async function loadData() {
     if (since > until) { showError('開始日は終了日より前に設定してください'); return; }
   } else { since = formatDate(parseInt(val)); until = formatDate(0); }
   window._kpiSince = since; window._kpiUntil = until;
+  loadFrequencyKpi();
   document.getElementById('tableContent').innerHTML = '<div class="loading"><div class="spinner"></div><br>データを取得中...</div>';
   try {
     const fields = 'campaign_name,campaign_id,spend,purchase_roas,actions,clicks,inline_link_clicks,impressions,ctr,cpc,action_values';
@@ -757,12 +764,28 @@ function applyFilters() {
   setTimeout(preloadThumbnails, 500);
 }
 
+// シロカオンラインストア 月別売上予算（Salesforce 予算実績 Budget__c／2026年）
+const STORE_BUDGET_2026 = [23136817,18349240,17647973,17059703,18239865,22166765,14773999,13296872,12990618,19074454,25963986,32617855];
+// 広告経由売上KPI = 売上予算 × 比率（12月: 予算¥3,262万 → 目標¥457万 / 上振れ¥489万 / 警戒¥359万）
+const AD_SHARE = { target: 0.14, stretch: 0.15, warn: 0.11 };
+function adSalesTargetForPeriod(since, until) {
+  let total = 0;
+  const a = new Date(since + 'T00:00:00'), b = new Date(until + 'T00:00:00');
+  if (isNaN(a) || isNaN(b)) return null;
+  for (let d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
+    const y = d.getFullYear(), m = d.getMonth();
+    if (y !== 2026) return null;
+    total += STORE_BUDGET_2026[m] / new Date(y, m + 1, 0).getDate();
+  }
+  return total;
+}
 const KPI_TARGETS = [
-  { key:'sales', name:'広告経由売上', dir:'up', target:4400000, stretch:4800000, warn:3600000, prorate:true, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'月¥440万〜480万', wl:'月¥360万未満', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)).toLocaleString() },
+  { key:'sales', name:'広告経由売上', dir:'up', target:0, stretch:0, warn:0, budgetBased:true, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'月¥440万〜480万', wl:'月¥360万未満', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)).toLocaleString() },
   { key:'roas', name:'ROAS', dir:'up',   target:5.5, stretch:6.0, warn:4.5, fmt:v=>v.toFixed(2), tgt:'5.5〜6.0', wl:'4.5未満', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2) },
   { key:'ctr',  name:'CTR',  dir:'up',   target:2.2, warn:1.8, fmt:v=>v.toFixed(2)+'%', tgt:'2.2%', wl:'1.8%未満', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2)+'pt' },
   { key:'cpc',  name:'CPC',  dir:'down', target:30, warn:40, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'¥30以下', wl:'¥40超', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)) },
   { key:'cvr',  name:'CVR',  dir:'up',   target:2.0, warn:1.6, fmt:v=>v.toFixed(2)+'%', tgt:'2.0%', wl:'1.6%未満', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2)+'pt' },
+  { key:'freq', name:'フリークエンシー（直近7日）', dir:'down', target:3.5, warn:4.0, fmt:v=>v.toFixed(2), tgt:'3.5以下', wl:'4.0超（クリエイティブ差し替え）', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2) },
   { key:'aov',  name:'購入単価', dir:'up', target:9000, warn:null, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'約¥9,000', wl:'—', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)).toLocaleString() }
 ];
 function kpiStatus(k, v) {
@@ -770,13 +793,20 @@ function kpiStatus(k, v) {
   if (v <= k.target) return 'ok'; if (k.warn === null || v <= k.warn) return 'mid'; return 'ng';
 }
 function renderKpiTargets(m) {
+  window._lastKtMetrics = m; if (window._freq7 != null) m.freq = window._freq7;
   const wrap = document.getElementById('ktWrap'); if (!wrap) return;
   const label = { ok:'目標達成', mid:'目標未達', ng:'警戒' };
   let html = '';
-  const days = (() => { try { const a = new Date(window._kpiSince), b = new Date(window._kpiUntil); const n = Math.round((b - a) / 86400000) + 1; return n > 0 ? n : 31; } catch (e) { return 31; } })();
-  const factor = days / 31;
+  const budget = adSalesTargetForPeriod(window._kpiSince, window._kpiUntil);
   for (const k0 of KPI_TARGETS) {
-    const k = k0.prorate ? Object.assign({}, k0, { target: k0.target * factor, warn: k0.warn * factor, tgt: '期間按分 ' + Math.round(k0.target * factor / 10000).toLocaleString() + '万〜' + Math.round(k0.stretch * factor / 10000).toLocaleString() + '万', wl: Math.round(k0.warn * factor / 10000).toLocaleString() + '万未満' }) : k0;
+    let k = k0;
+    if (k0.budgetBased) {
+      if (budget === null) continue;
+      const man = x => Math.round(x / 10000).toLocaleString() + '万';
+      k = Object.assign({}, k0, { target: budget * AD_SHARE.target, warn: budget * AD_SHARE.warn,
+        tgt: '予算' + man(budget) + '×' + Math.round(AD_SHARE.target * 100) + '〜' + Math.round(AD_SHARE.stretch * 100) + '% = ' + man(budget * AD_SHARE.target) + '〜' + man(budget * AD_SHARE.stretch),
+        wl: man(budget * AD_SHARE.warn) + '未満（予算×' + Math.round(AD_SHARE.warn * 100) + '%）' });
+    }
     const v = m[k.key]; if (v === null || v === undefined || isNaN(v)) continue;
     const st = kpiStatus(k, v), d = v - k.target;
     const better = k.dir === 'up' ? d >= 0 : d <= 0;
@@ -786,6 +816,39 @@ function renderKpiTargets(m) {
   document.getElementById('ktGrid').innerHTML = html;
   document.getElementById('ktMore').innerHTML = `<span>リンククリック <b>${m.linkClicks.toLocaleString()}</b></span><span>購入 <b>${m.purchases.toLocaleString()}件</b></span><span>CPA <b>¥${Math.round(m.cpa).toLocaleString()}</b>（目安 約¥1,500）</span><span>※ROASはビュースルー含む（クリック経由のみは低くなります）</span>`;
   wrap.style.display = 'block';
+}
+
+// 広告単位（直近7日）: 2.5以上=注意、3.0以上=差し替え検討
+const AD_FREQ_WARN = 2.5, AD_FREQ_SWAP = 3.0;
+async function loadFrequencyKpi() {
+  try {
+    const end = new Date(); end.setDate(end.getDate() - 1);
+    const start = new Date(end); start.setDate(start.getDate() - 6);
+    const fmt = d => d.toISOString().slice(0, 10);
+    const tr = encodeURIComponent(JSON.stringify({ since: fmt(start), until: fmt(end) }));
+    const base = `https://graph.facebook.com/v19.0/${accountId}/insights?time_range=${tr}&access_token=${accessToken}`;
+    const [acc, ads] = await Promise.all([
+      fetch(base + '&fields=frequency').then(r => r.json()),
+      fetch(base + '&level=ad&fields=ad_name,campaign_name,frequency,impressions,inline_link_clicks,spend&limit=200').then(r => r.json())
+    ]);
+    window._freq7 = acc.data && acc.data[0] ? parseFloat(acc.data[0].frequency) : null;
+    window._fatigueAds = (ads.data || []).filter(a => parseFloat(a.spend) >= 10000)
+      .map(a => ({ name: a.ad_name, camp: a.campaign_name, freq: parseFloat(a.frequency), ctr: parseInt(a.inline_link_clicks || 0) / Math.max(1, parseInt(a.impressions || 0)) * 100 }))
+      .filter(a => a.freq >= AD_FREQ_WARN).sort((a, b) => b.freq - a.freq).slice(0, 8);
+    window._freqRange = fmt(start) + '〜' + fmt(end);
+    if (window._lastKtMetrics) renderKpiTargets(window._lastKtMetrics);
+    renderFatigueAds();
+  } catch (e) { console.warn('frequency load failed', e); }
+}
+function renderFatigueAds() {
+  const el = document.getElementById('ktFatigue'); if (!el) return;
+  const ads = window._fatigueAds || [];
+  const head = `<div class="kf-title">🖼 クリエイティブ差し替え候補（直近7日 ${window._freqRange || ''}／広告単位 ${AD_FREQ_WARN}以上）</div>`;
+  if (!ads.length) { el.innerHTML = head + `<div class="kt-note">フリークエンシー${AD_FREQ_WARN}以上（消化1万円以上）の広告はありません</div>`; return; }
+  el.innerHTML = head + ads.map(a => {
+    const hot = a.freq >= AD_FREQ_SWAP;
+    return `<div class="kf-row ${hot ? 'hot' : 'warm'}"><span class="kf-name" title="${a.camp} / ${a.name}">${a.name}</span><span class="kf-f">頻度 ${a.freq.toFixed(2)}</span><span class="kf-c">CTR ${a.ctr.toFixed(2)}%</span><span class="kf-tag">${hot ? '差し替え検討' : '注意'}</span></div>`;
+  }).join('');
 }
 
 function renderKPIs(data) {
