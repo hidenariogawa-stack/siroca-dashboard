@@ -44,6 +44,8 @@
   .ctrl-label { font-size: 12px; color: #888; white-space: nowrap; }
   .date-select { background: #161b27; border: 1px solid #2a2f40; border-radius: 8px; padding: 8px 12px; color: #e8e8e8; font-size: 13px; cursor: pointer; outline: none; }
   .date-select:focus { border-color: #0082fb; }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(1) brightness(1.6); opacity: 1; cursor: pointer; }
+  input[type="date"]::-webkit-calendar-picker-indicator:hover { filter: invert(1) brightness(2.2); }
   .search-input { background: #161b27; border: 1px solid #2a2f40; border-radius: 8px; padding: 8px 12px; color: #e8e8e8; font-size: 13px; outline: none; width: 200px; }
   .search-input:focus { border-color: #0082fb; }
   .search-input::placeholder { color: #555; }
@@ -75,6 +77,17 @@
   .kt-diff { font-size:12px; font-weight:600; }
   .ok .kt-diff { color:#34d058; } .mid .kt-diff { color:#f59e0b; } .ng .kt-diff { color:#f87171; }
   .kt-line { font-size:11px; color:#777; margin-top:6px; }
+  .kc-chip { display:inline-flex; align-items:center; gap:6px; background:#0d1e3a; border:1px solid #0082fb; color:#9cc9ff; border-radius:16px; padding:4px 10px; font-size:11px; }
+  .kc-chip b { cursor:pointer; color:#fff; }
+  .kc-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .kc-table th { background:#0f1117; padding:10px 12px; text-align:right; font-size:11px; color:#888; font-weight:600; border-bottom:1px solid #1e2130; }
+  .kc-table th:first-child { text-align:left; }
+  .kc-table td { padding:10px 12px; text-align:right; border-bottom:1px solid #1a1f2e; color:#ddd; white-space:nowrap; }
+  .kc-table td:first-child { text-align:left; color:#aaa; font-weight:500; }
+  .kc-table td.kc-tgt { color:#777; font-size:11px; }
+  .kc-ok { background:#0f1d15; color:#34d058 !important; font-weight:700; }
+  .kc-mid { background:#1e1809; color:#f59e0b !important; font-weight:700; }
+  .kc-ng { background:#201010; color:#f87171 !important; font-weight:700; }
   .kf-title { font-size:12px; font-weight:700; color:#fff; margin-bottom:6px; }
   .kf-row { display:flex; gap:10px; align-items:center; font-size:12px; padding:6px 10px; border-radius:8px; margin-bottom:4px; background:#11151f; border:1px solid #2a2f40; }
   .kf-row.hot { border-color:#7f2a2a; background:#201010; } .kf-row.warm { border-color:#7a5a12; background:#1e1809; }
@@ -301,6 +314,30 @@
     <div style="font-size:12px;color:#555" id="tableUpdated"></div>
   </div>
   <div class="table-wrap"><div id="tableContent"><div class="loading"><div class="spinner"></div><br>データを取得中...</div></div></div>
+</div>
+
+<div class="compare-section" id="kpiCompareSection" style="display:none">
+  <div class="compare-box">
+    <div class="compare-header"><div class="compare-title">KPI比較</div><div class="kt-note">指定したキャンペーンを12月KPIの目標・警戒ラインと比較します（クリックはリンククリック基準）</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <input type="text" class="search-input" id="kcSearch" placeholder="キャンペーン名で検索..." oninput="kcFilterOptions()" style="min-width:200px;font-size:12px;padding:7px 10px" />
+      <select class="compare-select" id="kcSelect" style="max-width:420px"></select>
+      <button class="btn btn-secondary" onclick="kcAdd()">＋ 追加</button>
+      <button class="btn btn-secondary" onclick="kcAddAll()">アクティブを全部追加</button>
+    </div>
+    <div id="kcChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+      <span class="ctrl-label">期間：</span>
+      <input type="date" class="date-select" id="kcSince" style="padding:7px 10px;font-size:12px" />
+      <span class="compare-sep">〜</span>
+      <input type="date" class="date-select" id="kcUntil" style="padding:7px 10px;font-size:12px" />
+      <button class="btn btn-secondary" onclick="kcSetDays(7)">直近7日</button>
+      <button class="btn btn-secondary" onclick="kcSetDays(14)">14日</button>
+      <button class="btn btn-secondary" onclick="kcSetDays(30)">30日</button>
+      <button class="btn btn-primary" style="padding:7px 16px;font-size:12px" onclick="runKpiCompare()">比較する</button>
+    </div>
+    <div id="kcResult"></div>
+  </div>
 </div>
 
 <div class="compare-section" id="compareSection" style="display:none">
@@ -659,7 +696,7 @@ async function connectAPI(autoToken = null) {
     document.getElementById('clearTokenBtn').style.display = 'inline-block';
     const saveCheck = document.getElementById('saveTokenCheck');
     if (!saveCheck || saveCheck.checked) localStorage.setItem(TOKEN_KEY, token);
-    ['controls','kpiGrid','chartGrid','chartGridDaily','compareSection','tableSection','analysisSection'].forEach(id => {
+    ['controls','kpiGrid','chartGrid','chartGridDaily','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id => {
       document.getElementById(id).style.display = id === 'kpiGrid' ? 'grid' : (id === 'chartGrid' || id === 'chartGridDaily') ? 'grid' : id === 'controls' ? 'flex' : 'block';
     });
     try {
@@ -711,7 +748,7 @@ async function loadData() {
     if (since > until) { showError('開始日は終了日より前に設定してください'); return; }
   } else { since = formatDate(parseInt(val)); until = formatDate(0); }
   window._kpiSince = since; window._kpiUntil = until;
-  loadFrequencyKpi();
+  loadFrequencyKpi(); loadMonthKpi();
   document.getElementById('tableContent').innerHTML = '<div class="loading"><div class="spinner"></div><br>データを取得中...</div>';
   try {
     const fields = 'campaign_name,campaign_id,spend,purchase_roas,actions,clicks,inline_link_clicks,impressions,ctr,cpc,action_values';
@@ -754,6 +791,7 @@ function setStatusFilter(val) {
 }
 
 function applyFilters() {
+  if (typeof kcInit === 'function' && (!document.getElementById('kcSelect') || !document.getElementById('kcSelect').options.length)) kcInit();
   const q = (document.getElementById('searchInput')?.value || '').toLowerCase();
   let filtered = campaignData.filter(c => (statusFilter === 'all' || c.status === statusFilter) && (!q || c.campaign_name.toLowerCase().includes(q)));
   document.getElementById('filterCount').textContent = `${filtered.length} / ${campaignData.length} 件`;
@@ -780,7 +818,7 @@ function adSalesTargetForPeriod(since, until) {
   return total;
 }
 const KPI_TARGETS = [
-  { key:'sales', name:'広告経由売上', dir:'up', target:0, stretch:0, warn:0, budgetBased:true, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'月¥440万〜480万', wl:'月¥360万未満', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)).toLocaleString() },
+  { key:'sales', name:'広告経由売上（選択期間）', dir:'up', target:0, stretch:0, warn:0, budgetBased:true, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'月¥440万〜480万', wl:'月¥360万未満', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)).toLocaleString() },
   { key:'roas', name:'ROAS', dir:'up',   target:5.5, stretch:6.0, warn:4.5, fmt:v=>v.toFixed(2), tgt:'5.5〜6.0', wl:'4.5未満', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2) },
   { key:'ctr',  name:'CTR',  dir:'up',   target:2.2, warn:1.8, fmt:v=>v.toFixed(2)+'%', tgt:'2.2%', wl:'1.8%未満', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2)+'pt' },
   { key:'cpc',  name:'CPC',  dir:'down', target:30, warn:40, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'¥30以下', wl:'¥40超', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)) },
@@ -811,8 +849,9 @@ function renderKpiTargets(m) {
     const st = kpiStatus(k, v), d = v - k.target;
     const better = k.dir === 'up' ? d >= 0 : d <= 0;
     const arrow = k.dir === 'down' ? (better ? '▲ 目標より低い（良好） ' : '▼ 目標より高い ') : (better ? '▲ 目標を上回る ' : '▼ 目標を下回る ');
-    html += `<div class="kt-card ${st}"><div class="kt-name"><span>${k.name}</span><span class="kt-badge">${label[st]}</span></div><div class="kt-val">${k.fmt(v)}</div><div class="kt-diff">${arrow}${k.diffFmt(d)}</div><div class="kt-line">目標 ${k.tgt} ／ 警戒 ${k.wl}</div></div>`;
+    html += `<div class="kt-card ${st}"><div class="kt-name"><span>${k.name}</span><span class="kt-badge">${label[st]}</span></div><div class="kt-val">${k.fmt(v)}</div><div class="kt-diff">${arrow}${k.diffFmt(d)}</div><div class="kt-line">目標 ${k.tgt} ／ 警戒 ${k.wl}</div>${k.budgetBased && m.spend ? `<div class="kt-line">消化ペース換算（実消化¥${Math.round(m.spend / 10000).toLocaleString()}万×ROAS5.5〜6.0）= ${Math.round(m.spend * 5.5 / 10000).toLocaleString()}万〜${Math.round(m.spend * 6.0 / 10000).toLocaleString()}万</div>` : ''}</div>`;
   }
+  html = monthKpiCard() + html;
   document.getElementById('ktGrid').innerHTML = html;
   document.getElementById('ktMore').innerHTML = `<span>リンククリック <b>${m.linkClicks.toLocaleString()}</b></span><span>購入 <b>${m.purchases.toLocaleString()}件</b></span><span>CPA <b>¥${Math.round(m.cpa).toLocaleString()}</b>（目安 約¥1,500）</span><span>※ROASはビュースルー含む（クリック経由のみは低くなります）</span>`;
   wrap.style.display = 'block';
@@ -820,6 +859,32 @@ function renderKpiTargets(m) {
 
 // 広告単位（直近7日）: 2.5以上=注意、3.0以上=差し替え検討
 const AD_FREQ_WARN = 2.5, AD_FREQ_SWAP = 3.0;
+// 月全体の広告経由売上KPI（選択期間とは独立。当月1日〜昨日の累計と着地見込）
+async function loadMonthKpi() {
+  try {
+    const now = new Date(); const y = now.getFullYear(), mo = now.getMonth();
+    const elapsed = now.getDate() - 1; if (elapsed < 1 || y !== 2026) { window._monthKpi = null; return; }
+    const pad = n => String(n).padStart(2, '0');
+    const since = `${y}-${pad(mo + 1)}-01`, until = `${y}-${pad(mo + 1)}-${pad(elapsed)}`;
+    const tr = encodeURIComponent(JSON.stringify({ since, until }));
+    const res = await fetch(`https://graph.facebook.com/v19.0/${accountId}/insights?fields=spend,action_values&time_range=${tr}&access_token=${accessToken}`).then(r => r.json());
+    const d = (res.data || [])[0] || {};
+    const pv = (d.action_values || []).find(x => x.action_type === 'purchase');
+    window._monthKpi = { y, mo, elapsed, daysInMonth: new Date(y, mo + 1, 0).getDate(), mtd: pv ? parseFloat(pv.value) : 0, spend: parseFloat(d.spend || 0) };
+    if (window._lastKtMetrics) renderKpiTargets(window._lastKtMetrics);
+  } catch (e) { console.warn('month kpi failed', e); }
+}
+function monthKpiCard() {
+  const mk = window._monthKpi; if (!mk) return '';
+  const budget = STORE_BUDGET_2026[mk.mo];
+  const target = budget * AD_SHARE.target, stretch = budget * AD_SHARE.stretch, warn = budget * AD_SHARE.warn;
+  const proj = mk.mtd / mk.elapsed * mk.daysInMonth;
+  const k = { dir: 'up', target, warn };
+  const st = kpiStatus(k, proj), label = { ok: '目標達成見込', mid: '目標未達見込', ng: '警戒' };
+  const man = x => Math.round(x / 10000).toLocaleString() + '万';
+  const d = proj - target;
+  return `<div class="kt-card ${st}" style="grid-column: span 2"><div class="kt-name"><span>広告経由売上（${mk.mo + 1}月全体）</span><span class="kt-badge">${label[st]}</span></div><div class="kt-val">¥${Math.round(mk.mtd).toLocaleString()} <span style="font-size:12px;color:#888;font-weight:400">月累計（${mk.mo + 1}/1〜${mk.mo + 1}/${mk.elapsed}）</span></div><div class="kt-diff">着地見込 ${man(proj)}（目標比 ${d >= 0 ? '+' : '-'}${man(Math.abs(d))}）／ 月目標達成率 ${(mk.mtd / target * 100).toFixed(0)}%</div><div class="kt-line">月目標 予算${man(budget)}×${Math.round(AD_SHARE.target * 100)}〜${Math.round(AD_SHARE.stretch * 100)}% = ${man(target)}〜${man(stretch)} ／ 警戒 ${man(warn)}未満</div><div class="kt-line">着地見込＝月累計÷経過${mk.elapsed}日×${mk.daysInMonth}日。実消化ペース換算（月累計消化¥${man(mk.spend)}）</div></div>`;
+}
 async function loadFrequencyKpi() {
   try {
     const end = new Date(); end.setDate(end.getDate() - 1);
@@ -851,6 +916,72 @@ function renderFatigueAds() {
   }).join('');
 }
 
+// ===== KPI比較 =====
+let kcSelected = [];
+function kcInit() {
+  const sec = document.getElementById('kpiCompareSection'); if (sec) sec.style.display = 'block';
+  if (!document.getElementById('kcSince').value) kcSetDays(7, true);
+  kcFilterOptions();
+}
+function kcSetDays(n, silent) {
+  const end = new Date(); end.setDate(end.getDate() - 1);
+  const start = new Date(end); start.setDate(start.getDate() - (n - 1));
+  const f = d => d.toISOString().slice(0, 10);
+  document.getElementById('kcSince').value = f(start); document.getElementById('kcUntil').value = f(end);
+  if (!silent && kcSelected.length) runKpiCompare();
+}
+function kcFilterOptions() {
+  const q = (document.getElementById('kcSearch').value || '').toLowerCase();
+  const sel = document.getElementById('kcSelect');
+  const list = (campaignData || []).filter(c => !q || c.campaign_name.toLowerCase().includes(q));
+  sel.innerHTML = list.map(c => `<option value="${c.campaign_id}">${c.status === 'ACTIVE' ? '● ' : '○ '}${c.campaign_name}</option>`).join('');
+}
+function kcAdd() { const v = document.getElementById('kcSelect').value; if (v && !kcSelected.includes(v)) { kcSelected.push(v); kcRenderChips(); } }
+function kcAddAll() { (campaignData || []).filter(c => c.status === 'ACTIVE').forEach(c => { if (!kcSelected.includes(c.campaign_id)) kcSelected.push(c.campaign_id); }); kcRenderChips(); }
+function kcRemove(id) { kcSelected = kcSelected.filter(x => x !== id); kcRenderChips(); }
+function kcRenderChips() {
+  document.getElementById('kcChips').innerHTML = kcSelected.map(id => { const c = campaignData.find(x => x.campaign_id === id); return `<span class="kc-chip">${c ? c.campaign_name : id}<b onclick="kcRemove('${id}')">✕</b></span>`; }).join('');
+}
+async function runKpiCompare() {
+  const out = document.getElementById('kcResult');
+  if (!kcSelected.length) { out.innerHTML = '<div class="kt-note">キャンペーンを追加してください</div>'; return; }
+  const since = document.getElementById('kcSince').value, until = document.getElementById('kcUntil').value;
+  if (!since || !until || since > until) { out.innerHTML = '<div class="kt-note">期間を正しく設定してください</div>'; return; }
+  const days = Math.round((new Date(until) - new Date(since)) / 86400000) + 1;
+  out.innerHTML = '<div class="kt-note">取得中...</div>';
+  const cols = [];
+  for (const id of kcSelected) {
+    const res = await fetch(`https://graph.facebook.com/v19.0/${id}/insights?fields=spend,impressions,inline_link_clicks,frequency,actions,action_values&time_range=${encodeURIComponent(JSON.stringify({ since, until }))}&access_token=${accessToken}`).then(r => r.json());
+    const c = campaignData.find(x => x.campaign_id === id), d = (res.data || [])[0];
+    if (!d) { cols.push({ name: c ? c.campaign_name : id, empty: true }); continue; }
+    const g = (a, t) => { const x = (d[a] || []).find(y => y.action_type === t); return x ? parseFloat(x.value) : 0; };
+    const spend = parseFloat(d.spend || 0), imp = parseInt(d.impressions || 0), lc = parseInt(d.inline_link_clicks || 0), pu = g('actions', 'purchase'), rev = g('action_values', 'purchase');
+    cols.push({ name: c ? c.campaign_name : id, spend, sales: rev, purchases: pu,
+      roas: spend > 0 ? rev / spend : null, ctr: imp > 0 ? lc / imp * 100 : null, cpc: lc > 0 ? spend / lc : null,
+      cvr: lc > 0 ? pu / lc * 100 : null, aov: pu > 0 ? rev / pu : null, freq: parseFloat(d.frequency || 0) });
+  }
+  const rowsDef = KPI_TARGETS.filter(k => k.key !== 'sales');
+  const label = { ok: '達成', mid: '未達', ng: '警戒' };
+  let html = `<div class="kt-note" style="margin-bottom:8px">期間 ${since}〜${until}（${days}日間）</div><div style="overflow-x:auto"><table class="kc-table"><thead><tr><th>指標</th><th>目標 / 警戒</th>${cols.map(c => `<th title="${c.name}">${c.name.length > 22 ? c.name.slice(0, 21) + '…' : c.name}</th>`).join('')}</tr></thead><tbody>`;
+  html += `<tr><td>消化金額</td><td class="kc-tgt">—</td>${cols.map(c => `<td>${c.empty ? '—' : '¥' + Math.round(c.spend).toLocaleString()}</td>`).join('')}</tr>`;
+  html += `<tr><td>売上（広告経由）</td><td class="kc-tgt">参考</td>${cols.map(c => `<td>${c.empty ? '—' : '¥' + Math.round(c.sales).toLocaleString()}</td>`).join('')}</tr>`;
+  html += `<tr><td>購入件数</td><td class="kc-tgt">参考</td>${cols.map(c => `<td>${c.empty ? '—' : c.purchases.toLocaleString() + '件'}</td>`).join('')}</tr>`;
+  for (const k of rowsDef) {
+    const isFreq = k.key === 'freq';
+    html += `<tr><td>${isFreq ? 'フリークエンシー' : k.name}</td><td class="kc-tgt">${k.tgt} / ${k.wl}</td>`;
+    for (const c of cols) {
+      const v = c[k.key];
+      if (c.empty || v === null || v === undefined || isNaN(v)) { html += '<td>—</td>'; continue; }
+      if (isFreq && days > 7) { html += `<td>${k.fmt(v)}<div class="kt-note">7日以内で判定</div></td>`; continue; }
+      const st = kpiStatus(k, v);
+      html += `<td class="kc-${st}">${k.fmt(v)} <span style="font-size:10px">${label[st]}</span></td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table></div><div class="kt-note" style="margin-top:8px">🟢達成＝目標どおり ／ 🟡未達＝目標に届かないが警戒ライン手前 ／ 🔴警戒＝警戒ラインを超えた。フリークエンシーは直近7日以内の期間で判定します。</div>';
+  out.innerHTML = html;
+}
+
 function renderKPIs(data) {
   const totalSpend = data.reduce((s, c) => s + parseFloat(c.spend || 0), 0);
   const totalClicks = data.reduce((s, c) => s + parseInt(c.clicks || 0), 0);
@@ -862,7 +993,7 @@ function renderKPIs(data) {
   const avgCpc = totalClicks > 0 ? totalSpend / totalClicks : 0;
   const linkClicks = data.reduce((s, c) => s + parseInt(c.inline_link_clicks || 0), 0);
   renderKpiTargets({
-    sales: totalPurchaseValue,
+    sales: totalPurchaseValue, spend: totalSpend,
     roas: avgRoas,
     ctr: totalImpressions > 0 ? linkClicks / totalImpressions * 100 : null,
     cpc: linkClicks > 0 ? totalSpend / linkClicks : null,
@@ -934,7 +1065,7 @@ function renderDailyCharts(rows) {
 function renderTable(data) {
   if (data.length === 0) { document.getElementById('tableContent').innerHTML = '<div class="empty"><div class="empty-icon">📊</div><div class="empty-text">該当するキャンペーンがありません</div></div>'; return; }
   const sorted = [...data].sort((a,b)=>{ const av=getColVal(a,sortCol),bv=getColVal(b,sortCol); return typeof av==='string'?av.localeCompare(bv)*sortDir:(bv-av)*-sortDir*-1; });
-  const headers = [['campaign_name','キャンペーン名'],['status','ステータス'],['spend','消化金額'],['purchases','購入件数'],['purchaseValue','売上'],['roas','ROAS'],['clicks','クリック'],['ctr','CTR'],['cpc','CPC'],['impressions','インプレッション']];
+  const headers = [['campaign_name','キャンペーン名'],['status','ステータス'],['spend','消化金額'],['purchases','購入件数'],['purchaseValue','売上'],['roas','ROAS'],['clicks','クリック'],['ctr','CTR'],['cpc','CPC'],['cvr','CVR'],['aov','購入単価'],['impressions','インプレッション']];
   let html = '<table><thead><tr><th style="width:52px">広告</th>';
   headers.forEach(([key,label])=>{ const arrow=sortCol===key?(sortDir===-1?'▼':'▲'):'⇅'; html+=`<th onclick="sortBy('${key}')">${label}<span class="${sortCol===key?' sort-arrow active':' sort-arrow'}">${arrow}</span></th>`; });
   html += '</tr></thead><tbody>';
@@ -945,10 +1076,20 @@ function renderTable(data) {
     const thumbHtml = c._thumb
       ? `<img class="creative-thumb" src="${c._thumb}" onclick="openCreativeModal('${c.campaign_id}','${c.campaign_name.replace(/'/g,"&#39;")}',event)" title="広告クリエイティブを表示">`
       : `<div class="creative-placeholder" onclick="openCreativeModal('${c.campaign_id}','${c.campaign_name.replace(/'/g,"&#39;")}',event)" title="広告クリエイティブを読み込む">🖼️</div>`;
-    html+=`<tr><td style="text-align:center;padding:8px 6px">${thumbHtml}</td><td class="campaign-name" title="${c.campaign_name}">${c.campaign_name}</td><td><span class="status-dot ${isActive?'active':'paused'}"></span>${isActive?'アクティブ':'停止中'}</td><td>¥${Math.round(spend).toLocaleString()}</td><td>${purchases?parseInt(purchases.value).toLocaleString():'0'}件</td><td>¥${purchaseValue?Math.round(parseFloat(purchaseValue.value)).toLocaleString():'0'}</td><td class="${roasClass}">${roas.toFixed(2)}</td><td>${clicks.toLocaleString()}</td><td>${ctr.toFixed(2)}%</td><td>¥${Math.round(cpc).toLocaleString()}</td><td>${impressions.toLocaleString()}</td></tr>`;
+    html+=`<tr><td style="text-align:center;padding:8px 6px">${thumbHtml}</td><td class="campaign-name" title="${c.campaign_name}">${c.campaign_name}</td><td><span class="status-dot ${isActive?'active':'paused'}"></span>${isActive?'アクティブ':'停止中'}</td><td>¥${Math.round(spend).toLocaleString()}</td><td>${purchases?parseInt(purchases.value).toLocaleString():'0'}件</td><td>¥${purchaseValue?Math.round(parseFloat(purchaseValue.value)).toLocaleString():'0'}</td><td class="${roasClass}">${roas.toFixed(2)}</td><td>${clicks.toLocaleString()}</td><td>${ctr.toFixed(2)}%</td><td>¥${Math.round(cpc).toLocaleString()}</td>${kpiCellsForRow(c)}<td>${impressions.toLocaleString()}</td></tr>`;
   }
   html += '</tbody></table>';
   document.getElementById('tableContent').innerHTML = html;
+}
+
+function kpiCellsForRow(c) {
+  const lc = parseInt(c.inline_link_clicks || 0);
+  const pa = (c.actions || []).find(x => x.action_type === 'purchase'), pv = (c.action_values || []).find(x => x.action_type === 'purchase');
+  const pu = pa ? parseInt(pa.value) : 0, rev = pv ? parseFloat(pv.value) : 0;
+  const cvrK = KPI_TARGETS.find(k => k.key === 'cvr'), aovK = KPI_TARGETS.find(k => k.key === 'aov');
+  const cvr = lc > 0 ? pu / lc * 100 : null, aov = pu > 0 ? rev / pu : null;
+  const cell = (k, v, tip) => v === null ? '<td>—</td>' : `<td class="kc-${kpiStatus(k, v)}" title="${tip}">${k.fmt(v)}</td>`;
+  return cell(cvrK, cvr, 'CVR＝購入÷リンククリック。目標2.0%／警戒1.6%未満') + cell(aovK, aov, '購入単価＝売上÷購入件数。目標約¥9,000');
 }
 
 function getColVal(c,col) {
@@ -956,6 +1097,8 @@ function getColVal(c,col) {
   if(col==='purchases'){const a=(c.actions||[]).find(x=>x.action_type==='purchase');return a?parseInt(a.value):0;}
   if(col==='purchaseValue'){const a=(c.action_values||[]).find(x=>x.action_type==='purchase');return a?parseFloat(a.value):0;}
   if(col==='roas') return c.purchase_roas?parseFloat(c.purchase_roas[0]?.value||0):0;
+  if(col==='cvr'){const a=(c.actions||[]).find(x=>x.action_type==='purchase'),lc=parseInt(c.inline_link_clicks||0);return lc>0&&a?parseInt(a.value)/lc*100:0;}
+  if(col==='aov'){const a=(c.actions||[]).find(x=>x.action_type==='purchase'),v=(c.action_values||[]).find(x=>x.action_type==='purchase');return a&&parseInt(a.value)>0&&v?parseFloat(v.value)/parseInt(a.value):0;}
   if(col==='clicks') return parseInt(c.clicks||0); if(col==='ctr') return parseFloat(c.ctr||0); if(col==='cpc') return parseFloat(c.cpc||0); if(col==='impressions') return parseInt(c.impressions||0); return 0;
 }
 
@@ -1009,14 +1152,14 @@ function switchPlatform(platform) {
   if (platform==='meta') {
     if (!accessToken) {
       document.getElementById('setupPanel').style.display='block';
-      ['controls','kpiGrid','chartGrid','chartGridDaily','compareSection','tableSection','analysisSection'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+      ['controls','kpiGrid','chartGrid','chartGridDaily','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
     } else {
       document.getElementById('setupPanel').style.display='none';
-      const showMap={controls:'flex',kpiGrid:'grid',chartGrid:'grid',chartGridDaily:'grid',compareSection:'block',tableSection:'block',analysisSection:'block'};
+      const showMap={controls:'flex',kpiGrid:'grid',chartGrid:'grid',chartGridDaily:'grid',kpiCompareSection:'block',compareSection:'block',tableSection:'block',analysisSection:'block'};
       Object.entries(showMap).forEach(([id,disp])=>{const el=document.getElementById(id);if(el)el.style.display=disp;});
     }
   } else {
-    ['setupPanel','controls','kpiGrid','chartGrid','chartGridDaily','compareSection','tableSection','analysisSection'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+    ['setupPanel','controls','kpiGrid','chartGrid','chartGridDaily','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
   }
   if (platform==='ga4') initGa4();
 }
