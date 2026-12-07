@@ -59,6 +59,24 @@
   .kpi-value { font-size: 22px; font-weight: 700; color: #fff; }
   .kpi-sub { font-size: 11px; color: #888; margin-top: 4px; }
   .kpi-good { color: #34d058; }
+  .kt-wrap { margin: 0 28px 24px; background:#161b27; border:1px solid #1e2130; border-radius:12px; padding:16px 18px; }
+  .kt-head { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .kt-title { font-size:14px; font-weight:700; color:#fff; }
+  .kt-note { font-size:11px; color:#666; }
+  .kt-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+  .kt-card { border-radius:10px; padding:12px 14px; border:1px solid #2a2f40; background:#11151f; }
+  .kt-card.ok { border-color:#1f6b36; background:#0f1d15; }
+  .kt-card.mid { border-color:#7a5a12; background:#1e1809; }
+  .kt-card.ng { border-color:#7f2a2a; background:#201010; }
+  .kt-name { font-size:11px; color:#888; display:flex; justify-content:space-between; align-items:center; }
+  .kt-badge { font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; }
+  .ok .kt-badge { background:#1f6b36; color:#d7ffe3; } .mid .kt-badge { background:#7a5a12; color:#ffe9b0; } .ng .kt-badge { background:#7f2a2a; color:#ffd6d6; }
+  .kt-val { font-size:24px; font-weight:700; color:#fff; margin:6px 0 2px; }
+  .kt-diff { font-size:12px; font-weight:600; }
+  .ok .kt-diff { color:#34d058; } .mid .kt-diff { color:#f59e0b; } .ng .kt-diff { color:#f87171; }
+  .kt-line { font-size:11px; color:#777; margin-top:6px; }
+  .kt-more { display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:11px; color:#777; }
+  .kt-more span b { color:#ccc; }
   .kpi-bad { color: #f87171; }
   .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 28px 24px; }
   .chart-card { background: #161b27; border: 1px solid #1e2130; border-radius: 12px; padding: 18px; }
@@ -140,9 +158,42 @@
   .compare-legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #aaa; }
   .compare-legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
   @media (max-width: 700px) { .chart-grid { grid-template-columns: 1fr; } .controls { gap: 8px; } .search-input { width: 140px; } }
+
+  /* クリエイティブ モーダル */
+  .creative-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; cursor: pointer; border: 1px solid #2a2f40; transition: transform .2s; vertical-align: middle; }
+  .creative-thumb:hover { transform: scale(1.1); border-color: #0082fb; }
+  .creative-placeholder { width: 40px; height: 40px; border-radius: 4px; background: #1e2130; border: 1px solid #2a2f40; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; vertical-align: middle; transition: all .2s; }
+  .creative-placeholder:hover { border-color: #0082fb; background: #0d1e3a; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-overlay.active { display: flex; }
+  .modal-box { background: #161b27; border: 1px solid #2a2f40; border-radius: 16px; padding: 24px; max-width: 90vw; max-height: 90vh; overflow-y: auto; position: relative; min-width: 320px; }
+  .modal-close { position: absolute; top: 12px; right: 14px; background: none; border: none; color: #888; font-size: 20px; cursor: pointer; line-height: 1; }
+  .modal-close:hover { color: #fff; }
+  .modal-camp-name { font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 16px; padding-right: 24px; }
+  .modal-ads-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .modal-ad-card { background: #0f1117; border: 1px solid #1e2130; border-radius: 10px; overflow: hidden; }
+  .modal-ad-img { width: 100%; aspect-ratio: 1/1; object-fit: contain; background: #0a0d14; display: block; }
+  .modal-ad-img-placeholder { width: 100%; aspect-ratio: 1/1; background: #1e2130; display: flex; align-items: center; justify-content: center; font-size: 32px; color: #444; }
+  .modal-ad-info { padding: 8px 10px; }
+  .modal-ad-name { font-size: 11px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal-ad-status { font-size: 10px; margin-top: 3px; }
+  .modal-loading { text-align: center; padding: 32px; color: #555; font-size: 13px; }
+
 </style>
 </head>
 <body>
+
+
+<!-- クリエイティブ モーダル -->
+<div class="modal-overlay" id="creativeModal" onclick="closeCreativeModal(event)">
+  <div class="modal-box">
+    <button class="modal-close" onclick="document.getElementById('creativeModal').classList.remove('active')">✕</button>
+    <div class="modal-camp-name" id="modalCampName"></div>
+    <div class="modal-ads-grid" id="modalAdsGrid">
+      <div class="modal-loading"><div class="spinner"></div><br>広告クリエイティブを読み込み中...</div>
+    </div>
+  </div>
+</div>
 
 <div class="header">
   <div class="header-left">
@@ -221,6 +272,11 @@
   <div class="kpi-card"><div class="kpi-label">総クリック数</div><div class="kpi-value" id="kpiClicks">—</div><div class="kpi-sub" id="kpiClicksSub"></div></div>
   <div class="kpi-card"><div class="kpi-label">平均CTR</div><div class="kpi-value" id="kpiCtr">—</div><div class="kpi-sub" id="kpiCtrSub"></div></div>
   <div class="kpi-card"><div class="kpi-label">平均CPC</div><div class="kpi-value" id="kpiCpc">—</div><div class="kpi-sub" id="kpiCpcSub"></div></div>
+</div>
+<div class="kt-wrap" id="ktWrap" style="display:none">
+  <div class="kt-head"><div class="kt-title">🎯 12月KPI 目標 vs 実績</div><div class="kt-note">売上目標は月間（予算80万円・仮）を選択期間の日数で按分 ／ クリックはリンククリック基準 ／ 🟢目標達成 🟡目標未達（警戒手前） 🔴警戒ライン</div></div>
+  <div class="kt-grid" id="ktGrid"></div>
+  <div class="kt-more" id="ktMore"></div>
 </div>
 
 <div class="chart-grid" id="chartGrid" style="display:none">
@@ -648,9 +704,10 @@ async function loadData() {
     if (!since || !until) { showError('開始日と終了日を設定してください'); return; }
     if (since > until) { showError('開始日は終了日より前に設定してください'); return; }
   } else { since = formatDate(parseInt(val)); until = formatDate(0); }
+  window._kpiSince = since; window._kpiUntil = until;
   document.getElementById('tableContent').innerHTML = '<div class="loading"><div class="spinner"></div><br>データを取得中...</div>';
   try {
-    const fields = 'campaign_name,campaign_id,spend,purchase_roas,actions,clicks,impressions,ctr,cpc,action_values';
+    const fields = 'campaign_name,campaign_id,spend,purchase_roas,actions,clicks,inline_link_clicks,impressions,ctr,cpc,action_values';
     const res = await fetch(`https://graph.facebook.com/v19.0/${accountId}/insights?fields=${fields}&time_range={"since":"${since}","until":"${until}"}&level=campaign&limit=100&access_token=${accessToken}`);
     const data = await res.json();
     if (data.error) throw new Error(data.error.message);
@@ -696,6 +753,39 @@ function applyFilters() {
   renderKPIs(filtered); renderCharts(filtered); renderTable(filtered);
   if (filtered.length < campaignData.length) renderDailyChartsFromCampaigns(filtered);
   else renderDailyCharts(allDailyRows);
+  // サムネイルを非同期で先読み
+  setTimeout(preloadThumbnails, 500);
+}
+
+const KPI_TARGETS = [
+  { key:'sales', name:'広告経由売上', dir:'up', target:4400000, stretch:4800000, warn:3600000, prorate:true, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'月¥440万〜480万', wl:'月¥360万未満', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)).toLocaleString() },
+  { key:'roas', name:'ROAS', dir:'up',   target:5.5, stretch:6.0, warn:4.5, fmt:v=>v.toFixed(2), tgt:'5.5〜6.0', wl:'4.5未満', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2) },
+  { key:'ctr',  name:'CTR',  dir:'up',   target:2.2, warn:1.8, fmt:v=>v.toFixed(2)+'%', tgt:'2.2%', wl:'1.8%未満', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2)+'pt' },
+  { key:'cpc',  name:'CPC',  dir:'down', target:30, warn:40, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'¥30以下', wl:'¥40超', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)) },
+  { key:'cvr',  name:'CVR',  dir:'up',   target:2.0, warn:1.6, fmt:v=>v.toFixed(2)+'%', tgt:'2.0%', wl:'1.6%未満', diffFmt:d=>(d>=0?'+':'')+d.toFixed(2)+'pt' },
+  { key:'aov',  name:'購入単価', dir:'up', target:9000, warn:null, fmt:v=>'¥'+Math.round(v).toLocaleString(), tgt:'約¥9,000', wl:'—', diffFmt:d=>(d>=0?'+':'-')+'¥'+Math.abs(Math.round(d)).toLocaleString() }
+];
+function kpiStatus(k, v) {
+  if (k.dir === 'up') { if (v >= k.target) return 'ok'; if (k.warn === null || v >= k.warn) return 'mid'; return 'ng'; }
+  if (v <= k.target) return 'ok'; if (k.warn === null || v <= k.warn) return 'mid'; return 'ng';
+}
+function renderKpiTargets(m) {
+  const wrap = document.getElementById('ktWrap'); if (!wrap) return;
+  const label = { ok:'目標達成', mid:'目標未達', ng:'警戒' };
+  let html = '';
+  const days = (() => { try { const a = new Date(window._kpiSince), b = new Date(window._kpiUntil); const n = Math.round((b - a) / 86400000) + 1; return n > 0 ? n : 31; } catch (e) { return 31; } })();
+  const factor = days / 31;
+  for (const k0 of KPI_TARGETS) {
+    const k = k0.prorate ? Object.assign({}, k0, { target: k0.target * factor, warn: k0.warn * factor, tgt: '期間按分 ' + Math.round(k0.target * factor / 10000).toLocaleString() + '万〜' + Math.round(k0.stretch * factor / 10000).toLocaleString() + '万', wl: Math.round(k0.warn * factor / 10000).toLocaleString() + '万未満' }) : k0;
+    const v = m[k.key]; if (v === null || v === undefined || isNaN(v)) continue;
+    const st = kpiStatus(k, v), d = v - k.target;
+    const better = k.dir === 'up' ? d >= 0 : d <= 0;
+    const arrow = k.dir === 'down' ? (better ? '▲ 目標より低い（良好） ' : '▼ 目標より高い ') : (better ? '▲ 目標を上回る ' : '▼ 目標を下回る ');
+    html += `<div class="kt-card ${st}"><div class="kt-name"><span>${k.name}</span><span class="kt-badge">${label[st]}</span></div><div class="kt-val">${k.fmt(v)}</div><div class="kt-diff">${arrow}${k.diffFmt(d)}</div><div class="kt-line">目標 ${k.tgt} ／ 警戒 ${k.wl}</div></div>`;
+  }
+  document.getElementById('ktGrid').innerHTML = html;
+  document.getElementById('ktMore').innerHTML = `<span>リンククリック <b>${m.linkClicks.toLocaleString()}</b></span><span>購入 <b>${m.purchases.toLocaleString()}件</b></span><span>CPA <b>¥${Math.round(m.cpa).toLocaleString()}</b>（目安 約¥1,500）</span><span>※ROASはビュースルー含む（クリック経由のみは低くなります）</span>`;
+  wrap.style.display = 'block';
 }
 
 function renderKPIs(data) {
@@ -707,20 +797,31 @@ function renderKPIs(data) {
   const avgRoas = totalSpend > 0 ? totalPurchaseValue / totalSpend : 0;
   const avgCtr = totalImpressions > 0 ? (totalClicks / totalImpressions * 100) : 0;
   const avgCpc = totalClicks > 0 ? totalSpend / totalClicks : 0;
+  const linkClicks = data.reduce((s, c) => s + parseInt(c.inline_link_clicks || 0), 0);
+  renderKpiTargets({
+    sales: totalPurchaseValue,
+    roas: avgRoas,
+    ctr: totalImpressions > 0 ? linkClicks / totalImpressions * 100 : null,
+    cpc: linkClicks > 0 ? totalSpend / linkClicks : null,
+    cvr: linkClicks > 0 ? totalPurchases / linkClicks * 100 : null,
+    aov: totalPurchases > 0 ? totalPurchaseValue / totalPurchases : null,
+    cpa: totalPurchases > 0 ? totalSpend / totalPurchases : 0,
+    linkClicks, purchases: totalPurchases
+  });
   document.getElementById('kpiSpend').textContent = '¥' + Math.round(totalSpend).toLocaleString();
   document.getElementById('kpiPurchases').textContent = totalPurchases.toLocaleString() + '件';
   document.getElementById('kpiRoas').textContent = avgRoas.toFixed(2);
-  document.getElementById('kpiRoas').className = 'kpi-value ' + (avgRoas >= 3 ? 'kpi-good' : avgRoas >= 1.5 ? '' : 'kpi-bad');
+  document.getElementById('kpiRoas').className = 'kpi-value ' + (avgRoas >= 5.5 ? 'kpi-good' : avgRoas >= 4.5 ? '' : 'kpi-bad');
   document.getElementById('kpiClicks').textContent = totalClicks.toLocaleString();
   document.getElementById('kpiCtr').textContent = avgCtr.toFixed(2) + '%';
   document.getElementById('kpiCpc').textContent = '¥' + Math.round(avgCpc).toLocaleString();
   document.getElementById('kpiSpendSub').textContent = data.length + 'キャンペーン合計';
   document.getElementById('kpiPurchasesSub').textContent = data.length + 'キャンペーン';
   document.getElementById('kpiSales').textContent = '¥' + Math.round(totalPurchaseValue).toLocaleString();
-  document.getElementById('kpiSalesSub').textContent = avgRoas >= 3 ? '✓ ROAS良好' : '広告費の' + avgRoas.toFixed(1) + '倍';
-  document.getElementById('kpiRoasSub').textContent = avgRoas >= 3 ? '✓ 良好' : avgRoas >= 1.5 ? '要改善' : '⚠ 低い';
+  document.getElementById('kpiSalesSub').textContent = avgRoas >= 5.5 ? '✓ ROAS目標達成' : '広告費の' + avgRoas.toFixed(1) + '倍';
+  document.getElementById('kpiRoasSub').textContent = avgRoas >= 5.5 ? '✓ 目標達成（5.5〜6.0）' : avgRoas >= 4.5 ? '目標未達（目標5.5〜6.0）' : '⚠ 警戒（4.5未満）';
   document.getElementById('kpiClicksSub').textContent = totalImpressions.toLocaleString() + ' imp';
-  document.getElementById('kpiCtrSub').textContent = avgCtr >= 2 ? '✓ 良好' : '要改善';
+  document.getElementById('kpiCtrSub').textContent = '全クリック基準（KPI判定はリンククリック）';
   document.getElementById('kpiCpcSub').textContent = '平均クリック単価';
 }
 
@@ -771,14 +872,17 @@ function renderTable(data) {
   if (data.length === 0) { document.getElementById('tableContent').innerHTML = '<div class="empty"><div class="empty-icon">📊</div><div class="empty-text">該当するキャンペーンがありません</div></div>'; return; }
   const sorted = [...data].sort((a,b)=>{ const av=getColVal(a,sortCol),bv=getColVal(b,sortCol); return typeof av==='string'?av.localeCompare(bv)*sortDir:(bv-av)*-sortDir*-1; });
   const headers = [['campaign_name','キャンペーン名'],['status','ステータス'],['spend','消化金額'],['purchases','購入件数'],['purchaseValue','売上'],['roas','ROAS'],['clicks','クリック'],['ctr','CTR'],['cpc','CPC'],['impressions','インプレッション']];
-  let html = '<table><thead><tr>';
+  let html = '<table><thead><tr><th style="width:52px">広告</th>';
   headers.forEach(([key,label])=>{ const arrow=sortCol===key?(sortDir===-1?'▼':'▲'):'⇅'; html+=`<th onclick="sortBy('${key}')">${label}<span class="${sortCol===key?' sort-arrow active':' sort-arrow'}">${arrow}</span></th>`; });
   html += '</tr></thead><tbody>';
   for (const c of sorted) {
     const spend=parseFloat(c.spend||0),clicks=parseInt(c.clicks||0),impressions=parseInt(c.impressions||0),ctr=parseFloat(c.ctr||0),cpc=parseFloat(c.cpc||0);
     const purchases=(c.actions||[]).find(a=>a.action_type==='purchase'),purchaseValue=(c.action_values||[]).find(a=>a.action_type==='purchase');
-    const roas=c.purchase_roas?parseFloat(c.purchase_roas[0]?.value||0):0,roasClass=roas>=3?'roas-high':roas>=1.5?'roas-mid':'roas-low',isActive=c.status==='ACTIVE';
-    html+=`<tr><td class="campaign-name" title="${c.campaign_name}">${c.campaign_name}</td><td><span class="status-dot ${isActive?'active':'paused'}"></span>${isActive?'アクティブ':'停止中'}</td><td>¥${Math.round(spend).toLocaleString()}</td><td>${purchases?parseInt(purchases.value).toLocaleString():'0'}件</td><td>¥${purchaseValue?Math.round(parseFloat(purchaseValue.value)).toLocaleString():'0'}</td><td class="${roasClass}">${roas.toFixed(2)}</td><td>${clicks.toLocaleString()}</td><td>${ctr.toFixed(2)}%</td><td>¥${Math.round(cpc).toLocaleString()}</td><td>${impressions.toLocaleString()}</td></tr>`;
+    const roas=c.purchase_roas?parseFloat(c.purchase_roas[0]?.value||0):0,roasClass=roas>=5.5?'roas-high':roas>=4.5?'roas-mid':'roas-low',isActive=c.status==='ACTIVE';
+    const thumbHtml = c._thumb
+      ? `<img class="creative-thumb" src="${c._thumb}" onclick="openCreativeModal('${c.campaign_id}','${c.campaign_name.replace(/'/g,"&#39;")}',event)" title="広告クリエイティブを表示">`
+      : `<div class="creative-placeholder" onclick="openCreativeModal('${c.campaign_id}','${c.campaign_name.replace(/'/g,"&#39;")}',event)" title="広告クリエイティブを読み込む">🖼️</div>`;
+    html+=`<tr><td style="text-align:center;padding:8px 6px">${thumbHtml}</td><td class="campaign-name" title="${c.campaign_name}">${c.campaign_name}</td><td><span class="status-dot ${isActive?'active':'paused'}"></span>${isActive?'アクティブ':'停止中'}</td><td>¥${Math.round(spend).toLocaleString()}</td><td>${purchases?parseInt(purchases.value).toLocaleString():'0'}件</td><td>¥${purchaseValue?Math.round(parseFloat(purchaseValue.value)).toLocaleString():'0'}</td><td class="${roasClass}">${roas.toFixed(2)}</td><td>${clicks.toLocaleString()}</td><td>${ctr.toFixed(2)}%</td><td>¥${Math.round(cpc).toLocaleString()}</td><td>${impressions.toLocaleString()}</td></tr>`;
   }
   html += '</tbody></table>';
   document.getElementById('tableContent').innerHTML = html;
@@ -1222,6 +1326,167 @@ function renderCompareTable(allSeries){
   for(const m of allM){const vals=totals.map(t=>t[m.key]);const best=m.hib?Math.max(...vals):Math.min(...vals);const worst=m.hib?Math.min(...vals):Math.max(...vals);html+=`<tr><td style="text-align:left;color:#aaa;font-weight:500">${m.label}</td>${vals.map((v,i)=>{const isBest=vals.filter(x=>x===best).length<vals.length&&v===best;const isWorst=vals.filter(x=>x===worst).length<vals.length&&v===worst;const cls=isBest?' class="cmp-best"':isWorst?' class="cmp-worst"':'';return `<td${cls}>${m.fmt(v)}${isBest?' ▲':isWorst?' ▼':''}</td>`;}).join('')}</tr>`;}
   html+='</tbody></table>';document.getElementById('cmpTableContent').innerHTML=html;
 }
+
+
+// ===== クリエイティブ モーダル =====
+
+// 高解像度画像URLを優先的に取得
+
+// image_hash を使って高解像度画像URLを取得
+async function getHighResImageUrl(creative, acctId, token) {
+  if (!creative) return null;
+
+  // まず image_hash を収集
+  const hashes = new Set();
+  const ih = creative.image_hash
+    || creative.object_story_spec?.link_data?.image_hash
+    || creative.object_story_spec?.video_data?.image_hash
+    || creative.object_story_spec?.photo_data?.images?.original?.hash;
+  if (ih) hashes.add(ih);
+
+  // image_hash がある場合 adimages API で最大解像度URLを取得
+  if (hashes.size > 0) {
+    try {
+      const hashList = [...hashes].join(',');
+      const imgRes = await fetch(`https://graph.facebook.com/v19.0/${acctId}/adimages?hashes=${hashList}&fields=url,url_128,width,height&access_token=${token}`);
+      const imgData = await imgRes.json();
+      const imgs = imgData.data || [];
+      if (imgs.length > 0 && imgs[0].url) {
+        return imgs[0].url; // url は最大解像度
+      }
+    } catch(e) {}
+  }
+
+  // fallback: getBestImageUrl
+  return getBestImageUrl(creative);
+}
+
+function getBestImageUrl(creative) {
+  if (!creative) return null;
+  // 1. object_story_spec から高解像度を探す
+  const spec = creative.object_story_spec;
+  if (spec) {
+    // link広告の画像
+    if (spec.link_data?.image) return spec.link_data.image;
+    // photo広告
+    if (spec.photo_data?.images) {
+      const imgs = spec.photo_data.images;
+      // 最大サイズを選ぶ
+      const best = Object.values(imgs).sort((a,b) => (b.width||0)-(a.width||0))[0];
+      if (best?.src) return best.src;
+    }
+    // video広告のサムネ
+    if (spec.video_data?.image_url) return spec.video_data.image_url;
+  }
+  // 2. image_crops から最大サイズ
+  if (creative.image_crops) {
+    const crops = Object.values(creative.image_crops);
+    if (crops.length > 0 && crops[0]?.renders?.[0]?.uri) return crops[0].renders[0].uri;
+  }
+  // 3. image_url（サイズパラメータを大きくする）
+  if (creative.image_url) {
+    return creative.image_url.replace(/&width=\d+/g,'&width=600').replace(/&height=\d+/g,'&height=600');
+  }
+  // 4. thumbnail_url（最終手段）
+  return creative.thumbnail_url || null;
+}
+
+const creativeCache = {}; // campaign_id -> [{name, imageUrl, status}]
+
+// キャンペーンテーブル表示後にサムネを非同期で先読み
+async function preloadThumbnails() {
+  if (!accessToken || campaignData.length === 0) return;
+  const campIds = campaignData.map(c => c.campaign_id);
+  for (const campId of campIds) {
+    if (creativeCache[campId]) continue;
+    try {
+      const res = await fetch(`https://graph.facebook.com/v19.0/${campId}/ads?fields=name,status,creative{id,image_hash,image_url,thumbnail_url,effective_object_story_id,object_story_spec{link_data{image,image_hash},photo_data{images},video_data{image_url,image_hash}}}&limit=10&access_token=${accessToken}`);
+      const data = await res.json();
+      const ads = await Promise.all((data.data || []).map(async ad => ({
+        name: ad.name || '広告',
+        status: ad.status,
+        imageUrl: await getHighResImageUrl(ad.creative, accountId, accessToken),
+        creativeId: ad.creative?.id || null
+      })));
+      creativeCache[campId] = ads;
+      // サムネURLが取れたらcampaignDataに反映して再描画
+      const camp = campaignData.find(c => c.campaign_id === campId);
+      if (camp && ads.length > 0 && ads[0].imageUrl) {
+        camp._thumb = ads[0].imageUrl;
+        // テーブルのその行だけ更新
+        const thumbEls = document.querySelectorAll(`[data-campid="${campId}"]`);
+        thumbEls.forEach(el => {
+          el.outerHTML = `<img class="creative-thumb" src="${ads[0].imageUrl}" onclick="openCreativeModal('${campId}','${(camp.campaign_name||'').replace(/'/g,"&#39;")}',event)" title="広告クリエイティブを表示" data-campid="${campId}">`;
+        });
+      }
+    } catch(e) {
+      creativeCache[campId] = [];
+    }
+  }
+}
+
+async function openCreativeModal(campId, campName, event) {
+  event.stopPropagation();
+  const modal = document.getElementById('creativeModal');
+  const grid = document.getElementById('modalAdsGrid');
+  const nameEl = document.getElementById('modalCampName');
+  nameEl.textContent = campName;
+  grid.innerHTML = '<div class="modal-loading"><div class="spinner"></div><br>広告クリエイティブを読み込み中...</div>';
+  modal.classList.add('active');
+
+  // キャッシュあればそのまま表示
+  if (creativeCache[campId] && creativeCache[campId].length > 0) {
+    renderModalAds(creativeCache[campId]);
+    return;
+  }
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/v19.0/${campId}/ads?fields=name,status,creative{id,image_hash,image_url,thumbnail_url,effective_object_story_id,object_story_spec{link_data{image,image_hash,child_attachments{image,image_hash}},photo_data{images},video_data{image_url,image_hash}}}&limit=20&access_token=${accessToken}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const ads = await Promise.all((data.data || []).map(async ad => ({
+      name: ad.name || '広告',
+      status: ad.status,
+      imageUrl: await getHighResImageUrl(ad.creative, accountId, accessToken),
+    })));
+    creativeCache[campId] = ads;
+    renderModalAds(ads);
+  } catch(e) {
+    grid.innerHTML = `<div class="modal-loading" style="color:#f87171">読み込みエラー: ${e.message}</div>`;
+  }
+}
+
+function renderModalAds(ads) {
+  const grid = document.getElementById('modalAdsGrid');
+  if (ads.length === 0) {
+    grid.innerHTML = '<div class="modal-loading">広告が見つかりません</div>';
+    return;
+  }
+  grid.innerHTML = ads.map(ad => {
+    const isActive = ad.status === 'ACTIVE';
+    const imgHtml = ad.imageUrl
+      ? `<img class="modal-ad-img" src="${ad.imageUrl}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=modal-ad-img-placeholder>🖼️</div>'">`
+      : `<div class="modal-ad-img-placeholder">🖼️</div>`;
+    return `<div class="modal-ad-card">
+      ${imgHtml}
+      <div class="modal-ad-info">
+        <div class="modal-ad-name" title="${ad.name}">${ad.name}</div>
+        <div class="modal-ad-status" style="color:${isActive?'#34d058':'#888'}">${isActive?'● アクティブ':'● 停止中'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function closeCreativeModal(event) {
+  if (event.target === document.getElementById('creativeModal')) {
+    document.getElementById('creativeModal').classList.remove('active');
+  }
+}
+
+// ESCキーでモーダルを閉じる
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.getElementById('creativeModal')?.classList.remove('active');
+});
 
 function formatDate(daysAgo){const d=new Date();d.setDate(d.getDate()-daysAgo);return d.toISOString().split('T')[0];}
 function showError(msg){const el=document.getElementById('errorMsg');el.textContent='⚠ '+msg;el.style.display='block';}
