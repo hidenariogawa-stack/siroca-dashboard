@@ -998,6 +998,13 @@ function pcSave() {
   const i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = item; else list.push(item);
   pcStore(list); pcResetForm(); document.getElementById('pcFormWrap').open = false; pcRenderList();
 }
+function pcSetTg(id, key, idx, val) {
+  const list = pcLoad(), it = list.find(x => x.id === id); if (!it) return;
+  it.tg = it.tg || {}; const cur = pcTg(it)[key].slice(); const n = parseFloat(val);
+  cur[idx] = isNaN(n) ? (idx === 0 ? cur[0] : cur[idx]) : n;
+  if (isNaN(n)) { const d = pcDefaults()[key]; cur[idx] = d[idx]; }
+  it.tg[key] = cur; pcStore(list); pcRenderList();
+}
 function pcEdit(id) {
   const it = pcLoad().find(x => x.id === id); if (!it) return;
   document.getElementById('pcId').value = it.id; document.getElementById('pcName').value = it.name; document.getElementById('pcCost').value = it.cost;
@@ -1072,10 +1079,11 @@ function pcCampTable(c, man, yen) {
       <td class="${rs ? 'kc-' + rs : ''}" style="text-align:right">${adR === null ? '—' : adR.toFixed(2)}</td><td ${tdn} align="right">${realR === null ? '—' : realR.toFixed(2)}</td>
       ${cell('ctr', x.imp > 0 ? x.lc / x.imp * 100 : null)}${cell('cpc', x.lc > 0 ? x.spend / x.lc : null)}${cell('cvr', x.lc > 0 ? x.pu / x.lc * 100 : null)}${cell('aov', x.pu > 0 ? x.rev / x.pu : null)}<td ${tdn} align="right">${x.pu}</td></tr>`;
   }).join('');
-  const tg = k => pcKpi(c.it, k).tgt;
+  const inp = (key, i, v, w) => `<input type="number" step="any" value="${v === null || v === undefined ? '' : v}" onchange="pcSetTg('${c.it.id}','${key}',${i},this.value)" style="width:${w || 58}px;background:#0f1320;color:#fff;border:1px solid #3a4260;border-radius:4px;padding:2px 4px;font-size:11px;text-align:right">`;
+  const tgc = key => { const v = pcTg(c.it)[key], k = pcKpi(c.it, key), dn = k.dir === 'down'; return `<td ${tdn} align="right">目標${dn ? '≦' : '≧'} ${inp(key, 0, v[0])}${v.length > 1 && v[1] !== null ? `<br><span style="font-size:10px">警戒${dn ? '＞' : '＜'} ${inp(key, 1, v[1])}</span>` : ''}</td>`; };
   return `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse">
     <thead><tr><th style="text-align:left;padding:5px 8px;font-size:11px;color:#fff;font-weight:600">キャンペーン別実績</th><th ${th}>広告費</th><th ${th}>広告経由売上</th><th ${th}>広告ROAS</th><th ${th}>按分後の実質ROAS</th><th ${th}>CTR</th><th ${th}>CPC</th><th ${th}>CVR</th><th ${th}>購入単価</th><th ${th}>購入</th></tr>
-    <tr style="background:#1c2233"><td ${tdn}><b>費用加算KPI（目標）</b></td><td></td><td></td><td ${tdn} align="right"><b>${reqOk.toFixed(2)}以上</b><br><span style="font-size:10px">警戒${reqWarn.toFixed(2)}未満</span></td><td ${tdn} align="right"><b>${c.rT}以上</b><br><span style="font-size:10px">警戒${c.rW}未満</span></td><td ${tdn} align="right">${tg('ctr')}</td><td ${tdn} align="right">${tg('cpc')}</td><td ${tdn} align="right">${tg('cvr')}</td><td ${tdn} align="right">${tg('aov')}</td><td></td></tr></thead>
+    <tr style="background:#1c2233"><td ${tdn}><b>費用加算KPI（目標）</b><br><span style="font-size:10px;font-weight:400">数値を直接変更できます</span></td><td></td><td></td><td ${tdn} align="right"><b>${reqOk.toFixed(2)}以上</b><br><span style="font-size:10px">警戒${reqWarn.toFixed(2)}未満</span></td><td ${tdn} align="right">目標≧ ${inp('roas', 0, c.rT, 48)}<br><span style="font-size:10px">警戒＜ ${inp('roas', 1, c.rW, 48)}</span></td>${tgc('ctr')}${tgc('cpc')}${tgc('cvr')}${tgc('aov')}<td></td></tr></thead>
     <tbody>${body}</tbody></table></div>
     <div class="kt-line">広告ROASは「制作費込みの必要広告ROAS」と比較。実質ROASは制作費の按分を広告費の比率で各キャンペーンに割り振って算出。</div>`;
 }
