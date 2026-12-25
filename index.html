@@ -318,7 +318,7 @@
 
 <div class="compare-section" id="prodCostSection" style="display:none">
   <div class="compare-box">
-    <div class="compare-header"><div class="compare-title">💴 制作費回収KPI</div><div class="kt-note">制作費を広告費に上乗せした「実質ROAS」で、選んだキャンペーンの制作費回収を判定します（手入力・このブラウザに保存）</div></div>
+    <div class="compare-header"><div class="compare-title">💴 費用加算KPI</div><div class="kt-note">制作費を広告費に上乗せした「実質ROAS」で、選んだキャンペーンの制作費回収を判定します（手入力・このブラウザに保存）</div></div>
     <div id="pcList"></div>
     <details id="pcFormWrap" style="margin-top:10px"><summary style="cursor:pointer;color:#fff;font-size:13px;font-weight:600">＋ 制作費を追加／編集</summary>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
@@ -949,7 +949,7 @@ function renderFatigueAds() {
   }).join('');
 }
 
-// ===== 制作費回収KPI（手入力・localStorage保存）=====
+// ===== 費用加算KPI（手入力・localStorage保存）=====
 const PC_KEY = 'prod_costs_v1';
 const PC_TARGET_ROAS = 5.5, PC_WARN_ROAS = 4.5; // 通常KPIと同じ基準（実質ROASで判定）
 let pcCamps = [];
@@ -1049,7 +1049,7 @@ function pcCampTable(c, man, yen) {
   const tg = k => { const t = KPI_TARGETS.find(x => x.key === k); return t.tgt; };
   return `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse">
     <thead><tr><th style="text-align:left;padding:5px 8px;font-size:11px;color:#fff;font-weight:600">キャンペーン別実績</th><th ${th}>広告費</th><th ${th}>広告経由売上</th><th ${th}>広告ROAS</th><th ${th}>按分後の実質ROAS</th><th ${th}>CTR</th><th ${th}>CPC</th><th ${th}>CVR</th><th ${th}>購入単価</th><th ${th}>購入</th></tr>
-    <tr style="background:#1c2233"><td ${tdn}><b>制作費回収KPI（目標）</b></td><td></td><td></td><td ${tdn} align="right"><b>${reqOk.toFixed(2)}以上</b><br><span style="font-size:10px">警戒${reqWarn.toFixed(2)}未満</span></td><td ${tdn} align="right"><b>${PC_TARGET_ROAS}以上</b><br><span style="font-size:10px">警戒${PC_WARN_ROAS}未満</span></td><td ${tdn} align="right">${tg('ctr')}</td><td ${tdn} align="right">${tg('cpc')}</td><td ${tdn} align="right">${tg('cvr')}</td><td ${tdn} align="right">${tg('aov')}</td><td></td></tr></thead>
+    <tr style="background:#1c2233"><td ${tdn}><b>費用加算KPI（目標）</b></td><td></td><td></td><td ${tdn} align="right"><b>${reqOk.toFixed(2)}以上</b><br><span style="font-size:10px">警戒${reqWarn.toFixed(2)}未満</span></td><td ${tdn} align="right"><b>${PC_TARGET_ROAS}以上</b><br><span style="font-size:10px">警戒${PC_WARN_ROAS}未満</span></td><td ${tdn} align="right">${tg('ctr')}</td><td ${tdn} align="right">${tg('cpc')}</td><td ${tdn} align="right">${tg('cvr')}</td><td ${tdn} align="right">${tg('aov')}</td><td></td></tr></thead>
     <tbody>${body}</tbody></table></div>
     <div class="kt-line">広告ROASは「制作費込みの必要広告ROAS」と比較。実質ROASは制作費の按分を広告費の比率で各キャンペーンに割り振って算出。</div>`;
 }
