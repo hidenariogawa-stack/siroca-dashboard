@@ -1011,20 +1011,62 @@ async function pcCalc(it) {
   const upto = it.end < yest ? it.end : yest;
   const elapsed = pcDiff(it.start, upto) + 1;
   const filt = encodeURIComponent(JSON.stringify([{ field: 'campaign.id', operator: 'IN', value: it.campIds }]));
-  const res = await fetch(`https://graph.facebook.com/v19.0/${accountId}/insights?level=campaign&fields=campaign_id,spend,actions,action_values&filtering=${filt}&time_range=${encodeURIComponent(JSON.stringify({ since: it.start, until: upto }))}&limit=200&access_token=${accessToken}`).then(r => r.json());
+  const res = await fetch(`https://graph.facebook.com/v19.0/${accountId}/insights?level=campaign&fields=campaign_id,spend,impressions,inline_link_clicks,actions,action_values&filtering=${filt}&time_range=${encodeURIComponent(JSON.stringify({ since: it.start, until: upto }))}&limit=200&access_token=${accessToken}`).then(r => r.json());
   if (res.error) return { it, state: 'error', msg: res.error.message };
-  let spend = 0, rev = 0, pu = 0;
+  let spend = 0, rev = 0, pu = 0, imp = 0, lc = 0; const rows = [];
   for (const d of res.data || []) {
-    spend += parseFloat(d.spend || 0);
+    spend += parseFloat(d.spend || 0); imp += parseInt(d.impressions || 0); lc += parseInt(d.inline_link_clicks || 0);
     const a = (d.actions || []).find(x => x.action_type === 'purchase'), v = (d.action_values || []).find(x => x.action_type === 'purchase');
     pu += a ? parseInt(a.value) : 0; rev += v ? parseFloat(v.value) : 0;
+    rows.push({ id: d.campaign_id, spend: parseFloat(d.spend || 0), imp: parseInt(d.impressions || 0), lc: parseInt(d.inline_link_clicks || 0), pu: a ? parseInt(a.value) : 0, rev: v ? parseFloat(v.value) : 0 });
   }
   const cost = it.cost * elapsed / total, real = spend + cost;
   const projSpend = spend / elapsed * total, projRev = rev / elapsed * total, projReal = projRev / (projSpend + it.cost);
-  return { it, state: it.end < yest ? 'done' : 'running', total, elapsed, spend, rev, pu, cost,
+  return { it, state: it.end < yest ? 'done' : 'running', total, elapsed, spend, rev, pu, cost, imp, lc, rows, projSpend, projRev,
+    ctr: imp > 0 ? lc / imp * 100 : null, cpc: lc > 0 ? spend / lc : null, cvr: lc > 0 ? pu / lc * 100 : null, aov: pu > 0 ? rev / pu : null,
+    needSalesToDate: PC_TARGET_ROAS * real, needSalesTotal: PC_TARGET_ROAS * (projSpend + it.cost), warnSalesToDate: PC_WARN_ROAS * real,
     adRoas: spend > 0 ? rev / spend : null, realRoas: real > 0 ? rev / real : null, realCpa: pu > 0 ? real / pu : null,
     reqAdRoas: spend > 0 ? PC_TARGET_ROAS * real / spend : null, projReal,
     needDailySales: PC_TARGET_ROAS * (spend / elapsed + it.cost / total) };
+}
+function pcCampTable(c, man, yen) {
+  if (!c.rows || !c.rows.length) return '';
+  const lab = { ok: '達成', mid: '未達', ng: '警戒' };
+  const reqOk = c.reqAdRoas, reqWarn = c.reqAdRoas * PC_WARN_ROAS / PC_TARGET_ROAS;
+  const roasSt = v => v >= reqOk ? 'ok' : v >= reqWarn ? 'mid' : 'ng';
+  const cell = (key, v) => { const k = KPI_TARGETS.find(x => x.key === key); if (v === null) return '<td>—</td>'; const st = kpiStatus(k, v); return `<td class="kc-${st}" style="text-align:right">${k.fmt(v)}</td>`; };
+  const th = 'style="text-align:right;padding:5px 8px;font-size:11px;color:#fff;font-weight:600;white-space:nowrap"';
+  const tdn = 'style="padding:5px 8px;font-size:12px;color:#fff"';
+  const body = c.rows.slice().sort((a, b) => b.spend - a.spend).map(x => {
+    const cp = (campaignData || []).find(z => z.campaign_id === x.id), nm = cp ? cp.campaign_name : x.id;
+    const adR = x.spend > 0 ? x.rev / x.spend : null;
+    const realR = x.spend > 0 && c.spend > 0 ? x.rev / (x.spend + c.cost * x.spend / c.spend) : null;
+    const rs = adR === null ? '' : roasSt(adR);
+    return `<tr><td ${tdn}>${pcEsc(nm)}</td><td ${tdn} align="right">${yen(x.spend)}</td><td ${tdn} align="right">${yen(x.rev)}</td>
+      <td class="${rs ? 'kc-' + rs : ''}" style="text-align:right">${adR === null ? '—' : adR.toFixed(2)}</td><td ${tdn} align="right">${realR === null ? '—' : realR.toFixed(2)}</td>
+      ${cell('ctr', x.imp > 0 ? x.lc / x.imp * 100 : null)}${cell('cpc', x.lc > 0 ? x.spend / x.lc : null)}${cell('cvr', x.lc > 0 ? x.pu / x.lc * 100 : null)}${cell('aov', x.pu > 0 ? x.rev / x.pu : null)}<td ${tdn} align="right">${x.pu}</td></tr>`;
+  }).join('');
+  const tg = k => { const t = KPI_TARGETS.find(x => x.key === k); return t.tgt; };
+  return `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse">
+    <thead><tr><th style="text-align:left;padding:5px 8px;font-size:11px;color:#fff;font-weight:600">キャンペーン別実績</th><th ${th}>広告費</th><th ${th}>広告経由売上</th><th ${th}>広告ROAS</th><th ${th}>按分後の実質ROAS</th><th ${th}>CTR</th><th ${th}>CPC</th><th ${th}>CVR</th><th ${th}>購入単価</th><th ${th}>購入</th></tr>
+    <tr style="background:#1c2233"><td ${tdn}><b>制作費回収KPI（目標）</b></td><td></td><td></td><td ${tdn} align="right"><b>${reqOk.toFixed(2)}以上</b><br><span style="font-size:10px">警戒${reqWarn.toFixed(2)}未満</span></td><td ${tdn} align="right"><b>${PC_TARGET_ROAS}以上</b><br><span style="font-size:10px">警戒${PC_WARN_ROAS}未満</span></td><td ${tdn} align="right">${tg('ctr')}</td><td ${tdn} align="right">${tg('cpc')}</td><td ${tdn} align="right">${tg('cvr')}</td><td ${tdn} align="right">${tg('aov')}</td><td></td></tr></thead>
+    <tbody>${body}</tbody></table></div>
+    <div class="kt-line">広告ROASは「制作費込みの必要広告ROAS」と比較。実質ROASは制作費の按分を広告費の比率で各キャンペーンに割り振って算出。</div>`;
+}
+function pcKpiCells(c, man, yen) {
+  const lab = { ok: '達成', mid: '未達', ng: '警戒' };
+  const cells = ['ctr', 'cpc', 'cvr', 'aov'].map(key => {
+    const k = KPI_TARGETS.find(x => x.key === key), v = c[key];
+    if (v === null || v === undefined) return '';
+    const s = kpiStatus(k, v);
+    return `<div class="kc-${s}" style="border-radius:6px;padding:6px 8px;text-align:center"><div style="font-size:11px;color:#fff;font-weight:400">${k.name}</div><div style="font-size:15px">${k.fmt(v)}</div><div style="font-size:10px">${lab[s]}（目標${k.tgt}）</div></div>`;
+  }).join('');
+  const sStatus = c.rev >= c.needSalesToDate ? 'ok' : c.rev >= c.warnSalesToDate ? 'mid' : 'ng';
+  const projStatus = c.projRev >= c.needSalesTotal ? 'ok' : c.projRev >= PC_WARN_ROAS * (c.projSpend + c.it.cost) ? 'mid' : 'ng';
+  return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">${cells}</div>
+    <div class="kc-${sStatus}" style="border-radius:6px;padding:6px 10px;margin-bottom:4px"><span style="font-size:11px;color:#fff;font-weight:400">広告経由売上（経過分）</span>　実績 ${man(c.rev)} ／ 回収に必要な売上 ${man(c.needSalesToDate)}（警戒 ${man(c.warnSalesToDate)}未満）　${lab[sStatus]}</div>
+    ${c.state === 'done' ? '' : `<div class="kc-${projStatus}" style="border-radius:6px;padding:6px 10px"><span style="font-size:11px;color:#fff;font-weight:400">広告経由売上（期間全体の着地）</span>　見込 ${man(c.projRev)} ／ 必要 ${man(c.needSalesTotal)}　${lab[projStatus]}</div>`}
+    <div class="kt-line">必要売上＝目標ROAS${PC_TARGET_ROAS}×（広告費＋制作費の按分）。CTR・CPC・CVR・購入単価は通常のKPIと同じ基準で判定しています。</div>`;
 }
 async function pcRenderList() {
   const el = document.getElementById('pcList'); if (!el) return;
@@ -1050,6 +1092,8 @@ async function pcRenderList() {
       <div class="kt-line">経過 ${c.elapsed}/${c.total}日（${pct}%） ／ 広告費 ${man(c.spend)}＋制作費按分 ${man(c.cost)} ／ 広告経由売上 ${man(c.rev)}</div>
       <div class="kt-line">実質CPA ${c.realCpa ? yen(c.realCpa) : '—'} ／ 購入 ${c.pu}件</div>
       <div class="kt-line">${c.state === 'done' ? '' : `このペースで終了日まで続けた場合の実質ROAS ${c.projReal.toFixed(2)} ／ `}目標達成に必要な日次売上 ${yen(c.needDailySales)}</div>
+      ${pcKpiCells(c, man, yen)}
+      ${pcCampTable(c, man, yen)}
       ${meta}</div>`;
   }).join('') + '</div>';
 }
