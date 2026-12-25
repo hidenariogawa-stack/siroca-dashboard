@@ -1053,6 +1053,17 @@ function pcCampTable(c, man, yen) {
     <tbody>${body}</tbody></table></div>
     <div class="kt-line">広告ROASは「制作費込みの必要広告ROAS」と比較。実質ROASは制作費の按分を広告費の比率で各キャンペーンに割り振って算出。</div>`;
 }
+function pcNeedBlock(c, yen) {
+  if (!c.adRoas || !c.reqAdRoas || c.ctr === null || c.cpc === null || c.cvr === null || c.aov === null) return '';
+  const f = c.reqAdRoas / c.adRoas;
+  if (f <= 1) return '<div class="kt-line">✅ 現状のCTR・CPC・CVR・購入単価のままで、制作費込みの必要広告ROASを達成しています。</div>';
+  const row = (n, now, need, fmt) => `<tr><td style="padding:3px 8px;color:#fff;font-size:12px">${n}</td><td align="right" style="padding:3px 8px;color:#fff;font-size:12px">${fmt(now)}</td><td align="right" style="padding:3px 8px;color:#fff;font-size:12px"><b>${fmt(need)}</b></td></tr>`;
+  const p = x => x.toFixed(2) + '%';
+  return `<div style="margin-top:8px;border:1px solid #2a2f40;border-radius:6px;padding:8px"><div style="font-size:12px;color:#fff;font-weight:600;margin-bottom:4px">制作費込みの必要広告ROAS ${c.reqAdRoas.toFixed(2)} に届くための必要水準（現状比 ×${f.toFixed(2)}／他の指標は現状のまま、1つだけ改善する場合）</div>
+    <table style="width:100%;border-collapse:collapse"><thead><tr><th align="left" style="padding:3px 8px;font-size:11px;color:#fff">指標</th><th align="right" style="padding:3px 8px;font-size:11px;color:#fff">現状</th><th align="right" style="padding:3px 8px;font-size:11px;color:#fff">必要水準</th></tr></thead><tbody>
+    ${row('購入単価', c.aov, c.aov * f, yen)}${row('CVR', c.cvr, c.cvr * f, p)}${row('CPC', c.cpc, c.cpc / f, yen)}${row('CTR（CPM一定の場合）', c.ctr, c.ctr * f, p)}
+    </tbody></table><div class="kt-line">ROAS＝購入単価×CVR÷CPC の関係で逆算。CTR・CVR・CPC・購入単価は動画施策で改善しておらず、そのまま現状値を基準にしています。複数を同時に少しずつ改善すれば、各必要水準は緩和されます。</div></div>`;
+}
 function pcKpiCells(c, man, yen) {
   const lab = { ok: '達成', mid: '未達', ng: '警戒' };
   const cells = ['ctr', 'cpc', 'cvr', 'aov'].map(key => {
@@ -1066,7 +1077,8 @@ function pcKpiCells(c, man, yen) {
   return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">${cells}</div>
     <div class="kc-${sStatus}" style="border-radius:6px;padding:6px 10px;margin-bottom:4px"><span style="font-size:11px;color:#fff;font-weight:400">広告経由売上（経過分）</span>　実績 ${man(c.rev)} ／ 回収に必要な売上 ${man(c.needSalesToDate)}（警戒 ${man(c.warnSalesToDate)}未満）　${lab[sStatus]}</div>
     ${c.state === 'done' ? '' : `<div class="kc-${projStatus}" style="border-radius:6px;padding:6px 10px"><span style="font-size:11px;color:#fff;font-weight:400">広告経由売上（期間全体の着地）</span>　見込 ${man(c.projRev)} ／ 必要 ${man(c.needSalesTotal)}　${lab[projStatus]}</div>`}
-    <div class="kt-line">必要売上＝目標ROAS${PC_TARGET_ROAS}×（広告費＋制作費の按分）。CTR・CPC・CVR・購入単価は通常のKPIと同じ基準で判定しています。</div>`;
+${pcNeedBlock(c, yen)}
+        <div class="kt-line">必要売上＝目標ROAS${PC_TARGET_ROAS}×（広告費＋制作費の按分）。CTR・CPC・CVR・購入単価は通常のKPIと同じ基準で判定しています。</div>`;
 }
 async function pcRenderList() {
   const el = document.getElementById('pcList'); if (!el) return;
