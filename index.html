@@ -316,6 +316,38 @@
   <div class="table-wrap"><div id="tableContent"><div class="loading"><div class="spinner"></div><br>データを取得中...</div></div></div>
 </div>
 
+<div class="compare-section" id="prodCostSection" style="display:none">
+  <div class="compare-box">
+    <div class="compare-header"><div class="compare-title">💴 制作費回収KPI</div><div class="kt-note">制作費を広告費に上乗せした「実質ROAS」で、選んだキャンペーンの制作費回収を判定します（手入力・このブラウザに保存）</div></div>
+    <div id="pcList"></div>
+    <details id="pcFormWrap" style="margin-top:10px"><summary style="cursor:pointer;color:#fff;font-size:13px;font-weight:600">＋ 制作費を追加／編集</summary>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+        <input type="hidden" id="pcId" />
+        <input type="text" class="search-input" id="pcName" placeholder="制作名（例：動画広告_粉砕力）" style="min-width:220px;font-size:12px;padding:7px 10px" />
+        <input type="number" class="search-input" id="pcCost" placeholder="制作費用（円）" min="0" style="width:150px;font-size:12px;padding:7px 10px" />
+        <span class="ctrl-label">回収期間：</span>
+        <input type="date" class="date-select" id="pcStart" style="padding:7px 10px;font-size:12px" />
+        <span class="compare-sep">〜</span>
+        <input type="date" class="date-select" id="pcEnd" style="padding:7px 10px;font-size:12px" />
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <input type="text" class="search-input" id="pcSearch" placeholder="回収するキャンペーンを検索..." oninput="pcFilterOptions()" style="min-width:200px;font-size:12px;padding:7px 10px" />
+        <select class="compare-select" id="pcSelect" style="max-width:420px"></select>
+        <button class="btn btn-secondary" onclick="pcAddCamp()">＋ キャンペーンを追加</button>
+      </div>
+      <div id="pcChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" style="padding:7px 16px;font-size:12px" onclick="pcSave()">保存</button>
+        <button class="btn btn-secondary" onclick="pcResetForm()">クリア</button>
+        <button class="btn btn-secondary" onclick="pcExport()">📥 バックアップ(JSON)</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('pcImport').click()">📤 読み込み</button>
+        <input type="file" id="pcImport" accept="application/json" style="display:none" onchange="pcImportFile(this)" />
+      </div>
+      <div class="kt-note" style="margin-top:6px">※ データはこのブラウザ内に保存されます。別のPCで使う場合は、バックアップ(JSON)を書き出して読み込んでください。</div>
+    </details>
+  </div>
+</div>
+
 <div class="compare-section" id="kpiCompareSection" style="display:none">
   <div class="compare-box">
     <div class="compare-header"><div class="compare-title">KPI比較</div><div class="kt-note">指定したキャンペーンを12月KPIの目標・警戒ラインと比較します（クリックはリンククリック基準）</div></div>
@@ -696,7 +728,7 @@ async function connectAPI(autoToken = null) {
     document.getElementById('clearTokenBtn').style.display = 'inline-block';
     const saveCheck = document.getElementById('saveTokenCheck');
     if (!saveCheck || saveCheck.checked) localStorage.setItem(TOKEN_KEY, token);
-    ['controls','kpiGrid','chartGrid','chartGridDaily','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id => {
+    ['controls','kpiGrid','chartGrid','chartGridDaily','prodCostSection','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id => {
       document.getElementById(id).style.display = id === 'kpiGrid' ? 'grid' : (id === 'chartGrid' || id === 'chartGridDaily') ? 'grid' : id === 'controls' ? 'flex' : 'block';
     });
     try {
@@ -792,6 +824,7 @@ function setStatusFilter(val) {
 
 function applyFilters() {
   if (typeof kcInit === 'function' && (!document.getElementById('kcSelect') || !document.getElementById('kcSelect').options.length)) kcInit();
+  if (typeof pcInit === 'function' && !window._pcInited && campaignData && campaignData.length) { window._pcInited = true; pcInit(); }
   const q = (document.getElementById('searchInput')?.value || '').toLowerCase();
   let filtered = campaignData.filter(c => (statusFilter === 'all' || c.status === statusFilter) && (!q || c.campaign_name.toLowerCase().includes(q)));
   document.getElementById('filterCount').textContent = `${filtered.length} / ${campaignData.length} 件`;
@@ -916,6 +949,110 @@ function renderFatigueAds() {
   }).join('');
 }
 
+// ===== 制作費回収KPI（手入力・localStorage保存）=====
+const PC_KEY = 'prod_costs_v1';
+const PC_TARGET_ROAS = 5.5, PC_WARN_ROAS = 4.5; // 通常KPIと同じ基準（実質ROASで判定）
+let pcCamps = [];
+function pcLoad() { try { return JSON.parse(localStorage.getItem(PC_KEY) || '[]'); } catch (e) { return []; } }
+function pcStore(list) { try { localStorage.setItem(PC_KEY, JSON.stringify(list)); } catch (e) { showError('保存に失敗しました（ブラウザの保存領域）'); } }
+function pcEsc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function pcInit() {
+  const sec = document.getElementById('prodCostSection'); if (sec) sec.style.display = 'block';
+  pcFilterOptions(); pcRenderList();
+}
+function pcFilterOptions() {
+  const q = (document.getElementById('pcSearch').value || '').toLowerCase();
+  document.getElementById('pcSelect').innerHTML = (campaignData || []).filter(c => !q || c.campaign_name.toLowerCase().includes(q))
+    .map(c => `<option value="${c.campaign_id}">${c.status === 'ACTIVE' ? '● ' : '○ '}${pcEsc(c.campaign_name)}</option>`).join('');
+}
+function pcAddCamp() { const v = document.getElementById('pcSelect').value; if (v && !pcCamps.includes(v)) { pcCamps.push(v); pcRenderChips(); } }
+function pcRemoveCamp(id) { pcCamps = pcCamps.filter(x => x !== id); pcRenderChips(); }
+function pcRenderChips() {
+  document.getElementById('pcChips').innerHTML = pcCamps.map(id => { const c = (campaignData || []).find(x => x.campaign_id === id); return `<span class="kc-chip">${pcEsc(c ? c.campaign_name : id)}<b onclick="pcRemoveCamp('${id}')">✕</b></span>`; }).join('');
+}
+function pcResetForm() {
+  ['pcId', 'pcName', 'pcCost', 'pcStart', 'pcEnd'].forEach(i => document.getElementById(i).value = '');
+  pcCamps = []; pcRenderChips();
+}
+function pcSave() {
+  const name = document.getElementById('pcName').value.trim(), cost = parseFloat(document.getElementById('pcCost').value);
+  const start = document.getElementById('pcStart').value, end = document.getElementById('pcEnd').value;
+  if (!name || !(cost > 0) || !start || !end || start > end || !pcCamps.length) { showError('制作名・制作費用・回収期間（開始≦終了）・対象キャンペーンを入力してください'); return; }
+  hideError();
+  const list = pcLoad(), id = document.getElementById('pcId').value || ('pc' + Date.now());
+  const item = { id, name, cost, start, end, campIds: pcCamps.slice() };
+  const i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = item; else list.push(item);
+  pcStore(list); pcResetForm(); document.getElementById('pcFormWrap').open = false; pcRenderList();
+}
+function pcEdit(id) {
+  const it = pcLoad().find(x => x.id === id); if (!it) return;
+  document.getElementById('pcId').value = it.id; document.getElementById('pcName').value = it.name; document.getElementById('pcCost').value = it.cost;
+  document.getElementById('pcStart').value = it.start; document.getElementById('pcEnd').value = it.end;
+  pcCamps = it.campIds.slice(); pcRenderChips(); document.getElementById('pcFormWrap').open = true;
+}
+function pcDelete(id) { if (!confirm('この制作費の記録を削除しますか？')) return; pcStore(pcLoad().filter(x => x.id !== id)); pcRenderList(); }
+function pcExport() {
+  const blob = new Blob([JSON.stringify(pcLoad(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'production_costs.json'; a.click();
+}
+function pcImportFile(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { try { const arr = JSON.parse(rd.result); if (!Array.isArray(arr)) throw 0; pcStore(arr); pcRenderList(); } catch (e) { showError('JSON形式が正しくありません'); } inp.value = ''; };
+  rd.readAsText(f);
+}
+const pcDay = d => new Date(d + 'T00:00:00');
+const pcDiff = (a, b) => Math.round((pcDay(b) - pcDay(a)) / 86400000);
+async function pcCalc(it) {
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const yest = y.toISOString().slice(0, 10);
+  const total = pcDiff(it.start, it.end) + 1;
+  if (it.start > yest) return { it, state: 'before', total };
+  const upto = it.end < yest ? it.end : yest;
+  const elapsed = pcDiff(it.start, upto) + 1;
+  const filt = encodeURIComponent(JSON.stringify([{ field: 'campaign.id', operator: 'IN', value: it.campIds }]));
+  const res = await fetch(`https://graph.facebook.com/v19.0/${accountId}/insights?level=campaign&fields=campaign_id,spend,actions,action_values&filtering=${filt}&time_range=${encodeURIComponent(JSON.stringify({ since: it.start, until: upto }))}&limit=200&access_token=${accessToken}`).then(r => r.json());
+  if (res.error) return { it, state: 'error', msg: res.error.message };
+  let spend = 0, rev = 0, pu = 0;
+  for (const d of res.data || []) {
+    spend += parseFloat(d.spend || 0);
+    const a = (d.actions || []).find(x => x.action_type === 'purchase'), v = (d.action_values || []).find(x => x.action_type === 'purchase');
+    pu += a ? parseInt(a.value) : 0; rev += v ? parseFloat(v.value) : 0;
+  }
+  const cost = it.cost * elapsed / total, real = spend + cost;
+  const projSpend = spend / elapsed * total, projRev = rev / elapsed * total, projReal = projRev / (projSpend + it.cost);
+  return { it, state: it.end < yest ? 'done' : 'running', total, elapsed, spend, rev, pu, cost,
+    adRoas: spend > 0 ? rev / spend : null, realRoas: real > 0 ? rev / real : null, realCpa: pu > 0 ? real / pu : null,
+    reqAdRoas: spend > 0 ? PC_TARGET_ROAS * real / spend : null, projReal,
+    needDailySales: PC_TARGET_ROAS * (spend / elapsed + it.cost / total) };
+}
+async function pcRenderList() {
+  const el = document.getElementById('pcList'); if (!el) return;
+  const list = pcLoad();
+  if (!list.length) { el.innerHTML = '<div class="kt-note">まだ制作費が登録されていません。下の「＋ 制作費を追加」から入力してください。</div>'; return; }
+  el.innerHTML = '<div class="kt-note">計算中...</div>';
+  const calcs = await Promise.all(list.map(pcCalc));
+  const man = x => Math.round(x / 10000).toLocaleString() + '万', yen = x => '¥' + Math.round(x).toLocaleString();
+  const st = v => v >= PC_TARGET_ROAS ? 'ok' : v >= PC_WARN_ROAS ? 'mid' : 'ng';
+  const lab = { ok: '回収ペース良好', mid: '目標未達', ng: '警戒' };
+  el.innerHTML = '<div class="kt-grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">' + calcs.map(c => {
+    const it = c.it, camps = it.campIds.map(id => { const x = (campaignData || []).find(z => z.campaign_id === id); return x ? x.campaign_name : id; });
+    const head = `<div class="kt-name"><span>${pcEsc(it.name)}</span><span><b style="cursor:pointer" onclick="pcEdit('${it.id}')">✎</b>　<b style="cursor:pointer" onclick="pcDelete('${it.id}')">🗑</b></span></div>`;
+    const meta = `<div class="kt-line">制作費 ${yen(it.cost)} ／ 回収期間 ${it.start}〜${it.end}（${c.total}日）</div><div class="kt-line">対象：${pcEsc(camps.join('、'))}</div>`;
+    if (c.state === 'before') return `<div class="kt-card">${head}<div class="kt-val">回収期間前</div>${meta}</div>`;
+    if (c.state === 'error') return `<div class="kt-card ng">${head}<div class="kt-diff">取得エラー: ${pcEsc(c.msg)}</div>${meta}</div>`;
+    if (c.realRoas === null) return `<div class="kt-card">${head}<div class="kt-val">データなし</div>${meta}</div>`;
+    const s = st(c.realRoas), pct = Math.min(100, Math.round(c.elapsed / c.total * 100));
+    return `<div class="kt-card ${s}">${head.replace('</div>', `<span class="kt-badge">${c.state === 'done' ? '回収期間終了：' : ''}${lab[s]}</span></div>`.replace('</div>', '</div>'))}
+      <div class="kt-val">実質ROAS ${c.realRoas.toFixed(2)} <span style="font-size:12px;font-weight:400">（目標${PC_TARGET_ROAS}／警戒${PC_WARN_ROAS}未満）</span></div>
+      <div class="kt-diff">広告ROAS ${c.adRoas.toFixed(2)} ／ 制作費込みの必要広告ROAS ${c.reqAdRoas.toFixed(2)}</div>
+      <div style="background:#2a2f40;border-radius:4px;height:6px;margin:8px 0"><div style="width:${pct}%;height:6px;border-radius:4px;background:#0082fb"></div></div>
+      <div class="kt-line">経過 ${c.elapsed}/${c.total}日（${pct}%） ／ 広告費 ${man(c.spend)}＋制作費按分 ${man(c.cost)} ／ 広告経由売上 ${man(c.rev)}</div>
+      <div class="kt-line">実質CPA ${c.realCpa ? yen(c.realCpa) : '—'} ／ 購入 ${c.pu}件</div>
+      <div class="kt-line">${c.state === 'done' ? '' : `このペースで終了日まで続けた場合の実質ROAS ${c.projReal.toFixed(2)} ／ `}目標達成に必要な日次売上 ${yen(c.needDailySales)}</div>
+      ${meta}</div>`;
+  }).join('') + '</div>';
+}
 // ===== KPI比較 =====
 let kcSelected = [];
 function kcInit() {
@@ -1165,14 +1302,14 @@ function switchPlatform(platform) {
   if (platform==='meta') {
     if (!accessToken) {
       document.getElementById('setupPanel').style.display='block';
-      ['controls','kpiGrid','chartGrid','chartGridDaily','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+      ['controls','kpiGrid','chartGrid','chartGridDaily','prodCostSection','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
     } else {
       document.getElementById('setupPanel').style.display='none';
-      const showMap={controls:'flex',kpiGrid:'grid',chartGrid:'grid',chartGridDaily:'grid',kpiCompareSection:'block',compareSection:'block',tableSection:'block',analysisSection:'block'};
+      const showMap={controls:'flex',kpiGrid:'grid',chartGrid:'grid',chartGridDaily:'grid',prodCostSection:'block',kpiCompareSection:'block',compareSection:'block',tableSection:'block',analysisSection:'block'};
       Object.entries(showMap).forEach(([id,disp])=>{const el=document.getElementById(id);if(el)el.style.display=disp;});
     }
   } else {
-    ['setupPanel','controls','kpiGrid','chartGrid','chartGridDaily','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+    ['setupPanel','controls','kpiGrid','chartGrid','chartGridDaily','prodCostSection','kpiCompareSection','compareSection','tableSection','analysisSection'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
   }
   if (platform==='ga4') initGa4();
 }
