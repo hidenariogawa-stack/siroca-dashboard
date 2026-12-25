@@ -335,8 +335,9 @@
         <select class="compare-select" id="pcSelect" style="max-width:420px"></select>
         <button class="btn btn-secondary" onclick="pcAddCamp()">＋ キャンペーンを追加</button>
       </div>
-      <div style="margin-top:10px;font-size:12px;color:#fff;font-weight:600">この費用加算KPIの目標（空欄＝初期値：実質ROAS 5.0/4.0、他は通常KPIと同じ）</div>
+      <div style="margin-top:10px;font-size:12px;color:#fff;font-weight:600">この費用加算KPIの目標（空欄＝初期値：広告ROAS 5.5/4.5、実質ROAS 5.0/4.0、他は通常KPIと同じ）</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;margin-top:6px">
+        <div class="kt-line">広告ROAS 目標／警戒<br><input type="number" step="0.1" class="search-input" id="pcT_adroas0" style="width:70px;font-size:12px;padding:5px"> / <input type="number" step="0.1" class="search-input" id="pcT_adroas1" style="width:70px;font-size:12px;padding:5px"></div>
         <div class="kt-line">実質ROAS 目標／警戒<br><input type="number" step="0.1" class="search-input" id="pcT_roas0" style="width:70px;font-size:12px;padding:5px"> / <input type="number" step="0.1" class="search-input" id="pcT_roas1" style="width:70px;font-size:12px;padding:5px"></div>
         <div class="kt-line">CTR(%) 目標／警戒<br><input type="number" step="0.1" class="search-input" id="pcT_ctr0" style="width:70px;font-size:12px;padding:5px"> / <input type="number" step="0.1" class="search-input" id="pcT_ctr1" style="width:70px;font-size:12px;padding:5px"></div>
         <div class="kt-line">CPC(円) 目標以下／警戒超<br><input type="number" step="1" class="search-input" id="pcT_cpc0" style="width:70px;font-size:12px;padding:5px"> / <input type="number" step="1" class="search-input" id="pcT_cpc1" style="width:70px;font-size:12px;padding:5px"></div>
@@ -1023,8 +1024,8 @@ function pcImportFile(inp) {
   rd.onload = () => { try { const arr = JSON.parse(rd.result); if (!Array.isArray(arr)) throw 0; pcStore(arr); pcRenderList(); } catch (e) { showError('JSON形式が正しくありません'); } inp.value = ''; };
   rd.readAsText(f);
 }
-const PC_KEYS = ['roas', 'ctr', 'cpc', 'cvr', 'aov'];
-function pcDefaults() { const d = { roas: [PC_TARGET_ROAS, PC_WARN_ROAS] }; for (const k of ['ctr', 'cpc', 'cvr', 'aov']) { const t = KPI_TARGETS.find(x => x.key === k); d[k] = [t.target, t.warn]; } return d; }
+const PC_KEYS = ['adroas', 'roas', 'ctr', 'cpc', 'cvr', 'aov'];
+function pcDefaults() { const d = { adroas: [5.5, 4.5], roas: [PC_TARGET_ROAS, PC_WARN_ROAS] }; for (const k of ['ctr', 'cpc', 'cvr', 'aov']) { const t = KPI_TARGETS.find(x => x.key === k); d[k] = [t.target, t.warn]; } return d; }
 function pcTg(it) { const d = pcDefaults(), o = it.tg || {}; for (const k of PC_KEYS) if (o[k]) { if (o[k][0] != null) d[k][0] = o[k][0]; if (o[k].length > 1 && o[k][1] !== undefined) d[k][1] = o[k][1]; } return d; }
 function pcKpi(it, key) {
   const base = KPI_TARGETS.find(x => x.key === key), v = pcTg(it)[key];
@@ -1065,7 +1066,7 @@ async function pcCalc(it) {
 function pcCampTable(c, man, yen) {
   if (!c.rows || !c.rows.length) return '';
   const lab = { ok: '達成', mid: '未達', ng: '警戒' };
-  const reqOk = c.reqAdRoas, reqWarn = c.reqAdRoas * c.rW / c.rT;
+  const reqOk = pcTg(c.it).adroas[0], reqWarn = pcTg(c.it).adroas[1];
   const roasSt = v => v >= reqOk ? 'ok' : v >= reqWarn ? 'mid' : 'ng';
   const cell = (key, v) => { const k = pcKpi(c.it, key); if (v === null) return '<td>—</td>'; const st = kpiStatus(k, v); return `<td class="kc-${st}" style="text-align:right">${k.fmt(v)}</td>`; };
   const th = 'style="text-align:right;padding:5px 8px;font-size:11px;color:#fff;font-weight:600;white-space:nowrap"';
@@ -1083,20 +1084,9 @@ function pcCampTable(c, man, yen) {
   const tgc = key => { const v = pcTg(c.it)[key], k = pcKpi(c.it, key), dn = k.dir === 'down'; return `<td ${tdn} align="right">目標${dn ? '≦' : '≧'} ${inp(key, 0, v[0])}${v.length > 1 && v[1] !== null ? `<br><span style="font-size:10px">警戒${dn ? '＞' : '＜'} ${inp(key, 1, v[1])}</span>` : ''}</td>`; };
   return `<div style="overflow-x:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse">
     <thead><tr><th style="text-align:left;padding:5px 8px;font-size:11px;color:#fff;font-weight:600">キャンペーン別実績</th><th ${th}>広告費</th><th ${th}>広告経由売上</th><th ${th}>広告ROAS</th><th ${th}>按分後の実質ROAS</th><th ${th}>CTR</th><th ${th}>CPC</th><th ${th}>CVR</th><th ${th}>購入単価</th><th ${th}>購入</th></tr>
-    <tr style="background:#1c2233"><td ${tdn}><b>費用加算KPI（目標）</b><br><span style="font-size:10px;font-weight:400">数値を直接変更できます</span></td><td></td><td></td><td ${tdn} align="right"><b>${reqOk.toFixed(2)}以上</b><br><span style="font-size:10px">警戒${reqWarn.toFixed(2)}未満</span></td><td ${tdn} align="right">目標≧ ${inp('roas', 0, c.rT, 48)}<br><span style="font-size:10px">警戒＜ ${inp('roas', 1, c.rW, 48)}</span></td>${tgc('ctr')}${tgc('cpc')}${tgc('cvr')}${tgc('aov')}<td></td></tr></thead>
+    <tr style="background:#1c2233"><td ${tdn}><b>費用加算KPI（目標）</b><br><span style="font-size:10px;font-weight:400">数値を直接変更できます</span></td><td></td><td></td><td ${tdn} align="right">目標≧ ${inp('adroas', 0, reqOk, 48)}<br><span style="font-size:10px">警戒＜ ${inp('adroas', 1, reqWarn, 48)}</span></td><td ${tdn} align="right">目標≧ ${inp('roas', 0, c.rT, 48)}<br><span style="font-size:10px">警戒＜ ${inp('roas', 1, c.rW, 48)}</span></td>${tgc('ctr')}${tgc('cpc')}${tgc('cvr')}${tgc('aov')}<td></td></tr></thead>
     <tbody>${body}</tbody></table></div>
-    <div class="kt-line">広告ROASは「制作費込みの必要広告ROAS」と比較。実質ROASは制作費の按分を広告費の比率で各キャンペーンに割り振って算出。</div>`;
-}
-function pcNeedBlock(c, yen) {
-  if (!c.adRoas || !c.reqAdRoas || c.ctr === null || c.cpc === null || c.cvr === null || c.aov === null) return '';
-  const f = c.reqAdRoas / c.adRoas;
-  if (f <= 1) return '<div class="kt-line">✅ 現状のCTR・CPC・CVR・購入単価のままで、制作費込みの必要広告ROASを達成しています。</div>';
-  const row = (n, now, need, fmt) => `<tr><td style="padding:3px 8px;color:#fff;font-size:12px">${n}</td><td align="right" style="padding:3px 8px;color:#fff;font-size:12px">${fmt(now)}</td><td align="right" style="padding:3px 8px;color:#fff;font-size:12px"><b>${fmt(need)}</b></td></tr>`;
-  const p = x => x.toFixed(2) + '%';
-  return `<div style="margin-top:8px;border:1px solid #2a2f40;border-radius:6px;padding:8px"><div style="font-size:12px;color:#fff;font-weight:600;margin-bottom:4px">制作費込みの必要広告ROAS ${c.reqAdRoas.toFixed(2)} に届くための必要水準（現状比 ×${f.toFixed(2)}／他の指標は現状のまま、1つだけ改善する場合）</div>
-    <table style="width:100%;border-collapse:collapse"><thead><tr><th align="left" style="padding:3px 8px;font-size:11px;color:#fff">指標</th><th align="right" style="padding:3px 8px;font-size:11px;color:#fff">現状</th><th align="right" style="padding:3px 8px;font-size:11px;color:#fff">必要水準</th></tr></thead><tbody>
-    ${row('購入単価', c.aov, c.aov * f, yen)}${row('CVR', c.cvr, c.cvr * f, p)}${row('CPC', c.cpc, c.cpc / f, yen)}${row('CTR（CPM一定の場合）', c.ctr, c.ctr * f, p)}
-    </tbody></table><div class="kt-line">ROAS＝購入単価×CVR÷CPC の関係で逆算。CTR・CVR・CPC・購入単価は動画施策で改善しておらず、そのまま現状値を基準にしています。複数を同時に少しずつ改善すれば、各必要水準は緩和されます。</div></div>`;
+    <div class="kt-line">広告ROAS・実質ROASは、目標行に入力した数値で判定。実質ROASは制作費の按分を広告費の比率で各キャンペーンに割り振って算出。</div>`;
 }
 function pcKpiCells(c, man, yen) {
   const lab = { ok: '達成', mid: '未達', ng: '警戒' };
@@ -1111,8 +1101,7 @@ function pcKpiCells(c, man, yen) {
   return `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">${cells}</div>
     <div class="kc-${sStatus}" style="border-radius:6px;padding:6px 10px;margin-bottom:4px"><span style="font-size:11px;color:#fff;font-weight:400">広告経由売上（経過分）</span>　実績 ${man(c.rev)} ／ 回収に必要な売上 ${man(c.needSalesToDate)}（警戒 ${man(c.warnSalesToDate)}未満）　${lab[sStatus]}</div>
     ${c.state === 'done' ? '' : `<div class="kc-${projStatus}" style="border-radius:6px;padding:6px 10px"><span style="font-size:11px;color:#fff;font-weight:400">広告経由売上（期間全体の着地）</span>　見込 ${man(c.projRev)} ／ 必要 ${man(c.needSalesTotal)}　${lab[projStatus]}</div>`}
-${pcNeedBlock(c, yen)}
-        <div class="kt-line">必要売上＝目標ROAS${c.rT}×（広告費＋制作費の按分）。CTR・CPC・CVR・購入単価は、この費用加算KPIに設定した目標で判定しています（未設定の項目は通常KPIと同じ）。</div>`;
+    <div class="kt-line">必要売上＝目標ROAS${c.rT}×（広告費＋制作費の按分）。CTR・CPC・CVR・購入単価は、この費用加算KPIに設定した目標で判定しています（未設定の項目は通常KPIと同じ）。</div>`;
 }
 async function pcRenderList() {
   const el = document.getElementById('pcList'); if (!el) return;
@@ -1133,7 +1122,7 @@ async function pcRenderList() {
     const s = st(c.realRoas, c), pct = Math.min(100, Math.round(c.elapsed / c.total * 100));
     return `<div class="kt-card ${s}">${head.replace('</div>', `<span class="kt-badge">${c.state === 'done' ? '回収期間終了：' : ''}${lab[s]}</span></div>`.replace('</div>', '</div>'))}
       <div class="kt-val">実質ROAS ${c.realRoas.toFixed(2)} <span style="font-size:12px;font-weight:400">（目標${c.rT}／警戒${c.rW}未満）</span></div>
-      <div class="kt-diff">広告ROAS ${c.adRoas.toFixed(2)} ／ 制作費込みの必要広告ROAS ${c.reqAdRoas.toFixed(2)}</div>
+      <div class="kt-diff">広告ROAS ${c.adRoas.toFixed(2)}（目標${pcTg(c.it).adroas[0]}／警戒${pcTg(c.it).adroas[1]}未満）</div>
       <div style="background:#2a2f40;border-radius:4px;height:6px;margin:8px 0"><div style="width:${pct}%;height:6px;border-radius:4px;background:#0082fb"></div></div>
       <div class="kt-line">経過 ${c.elapsed}/${c.total}日（${pct}%） ／ 広告費 ${man(c.spend)}＋制作費按分 ${man(c.cost)} ／ 広告経由売上 ${man(c.rev)}</div>
       <div class="kt-line">実質CPA ${c.realCpa ? yen(c.realCpa) : '—'} ／ 購入 ${c.pu}件</div>
